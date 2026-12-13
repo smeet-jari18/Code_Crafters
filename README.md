@@ -2,30 +2,30 @@
 
 > **Curated client clarity, preserved verbatim.**
 
-**Live Demo:** [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) · **Health Endpoint:** [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health)
+**Live Demo:** [https://briefready-r3-final.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) · **Health Endpoint:** [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health)
 
 **Version:** `1.3.0` · **Stack:** Pure Vanilla HTML / CSS / JS (Zero Build Step, Zero Frameworks) · **Architecture:** Local-First PWA (no third-party requests for analysis; optional consent-gated AI proxy) · **Tests:** `139 / 139` Passing (`node --test`) · **Hosting:** Vercel Static + read-only `/api/health` + optional consent-gated `/api/suggest`
 
-**BriefReady** turns messy, ambiguous client messages (chats, emails, intake notes) into **evidenced draft briefs**, **verbatim exclusion lists**, **prioritized clarification questions**, **merged Pass 2 updates**, **full-state serverless share links**, and **Scope Drift Radar** checks — **100% locally inside the user's browser** (0 remote database, zero third-party CDNs, zero AI guesswork). **Privacy model:** core analysis and storage are local-first; with the optional AI feature disabled, the app makes **no third-party AI requests**; when the optional AI is enabled *and* you grant consent, a limited allowlisted excerpt (title, requirement values, questions, deliverables — never the full message) is sent via `/api/suggest` to the external AI provider.
+**BriefReady** turns messy, ambiguous client messages (chats, emails, intake notes) into **evidenced draft briefs**, **verbatim exclusion lists**, **prioritized clarification questions**, **merged Pass 2 updates**, **full-state serverless share links**, and **Scope Drift Radar** checks — **100% locally inside the user's browser** (0 remote database, zero third-party CDNs, zero AI guesswork). **Privacy model:** core analysis and storage are local-first; with the optional AI feature disabled, the app makes **no third-party AI requests**; when the optional AI is enabled _and_ you grant consent, a limited allowlisted excerpt (title, requirement values, questions, deliverables — never the full message) is sent via `/api/suggest` to the external AI provider.
 
 ---
 
 ## Live Links & 30-Second Judge Walkthrough
 
-| Resource | Live URL | Status |
-|---|---|---|
-| **Production Web App** | [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) | Static SPA · Strict CSP · `0` third-party requests (analysis/storage; optional AI sends a limited excerpt only when enabled + consented) |
-| **Read-Only Health API (`GET` / `HEAD`)** | [https://code-crafters-alpha-ruby.vercel.app/api/health](https://code-crafters-alpha-ruby.vercel.app/api/health) | `200 OK` JSON · `no-store` · `POST` → `405` |
-| **PWA Manifest** | [https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest](https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v11`) |
+| Resource                                  | Live URL                                                                                                                   | Status                                                                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Production Web App**                    | [https://briefready-r3-final.vercel.app/](https://briefready-r3-final.vercel.app/)                                         | Static SPA · Strict CSP · `0` third-party requests (analysis/storage; optional AI sends a limited excerpt only when enabled + consented) |
+| **Read-Only Health API (`GET` / `HEAD`)** | [https://briefready-r3-final.vercel.app/api/health](https://briefready-r3-final.vercel.app/api/health)                     | `200 OK` JSON · `no-store` · `POST` → `405`                                                                                              |
+| **PWA Manifest**                          | [https://briefready-r3-final.vercel.app/manifest.webmanifest](https://briefready-r3-final.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v11`)                                                                                               |
 
 **Try it in 30 seconds:**
-1. Open **[code-crafters-alpha-ruby.vercel.app](https://code-crafters-alpha-ruby.vercel.app/)** → note the **`DEMO ONLY — no real accounts`** badge and tap any team role (`Smeet Jariwala` selected by default) → click **`Sign in & open dashboard →`**.
-2. Click **`Bakery website`** example (or append *"No blog needed. No mobile app."*) → click **`Analyse request →`**.
+
+1. Open **[https://briefready-r3-final.vercel.app/](https://briefready-r3-final.vercel.app/)** → note the **`DEMO ONLY — no real accounts`** badge and tap any team role (`Smeet Jariwala` selected by default) → click **`Sign in & open dashboard →`**.
+2. Click **`Bakery website`** example (or append _"No blog needed. No mobile app."_) → click **`Analyse request →`**.
 3. Open **Brief** tab → check **`Explicitly NOT included`** + right-side Outline counter.
 4. Open **Reply** tab → choose the full sample reply → click **Merge** to see the score jump (`2/9 → 7/9` or `8/9`).
 5. Click **`Copy share link`** and open the `#br1....` URL in an **Incognito window** → verify it re-merges locally with the upgraded score and **`incl. client answers (merged)`** chip (zero backend storage!).
 6. Open **Settings** → try **Dark** espresso theme & **Ambient background** (`Everywhere` / `Sign-in` / `Off`).
-
 
 ## What's new in Round 3 (v1.3.0)
 
@@ -62,9 +62,10 @@
 
 ## Why BriefReady?
 
-Creative studios, agencies, product managers, and freelancers routinely lose hours to vague requests like *"We need a modern website ASAP, flexible budget."* Requirements either get **silently guessed** or spark mid-project **scope creep** disputes.
+Creative studios, agencies, product managers, and freelancers routinely lose hours to vague requests like _"We need a modern website ASAP, flexible budget."_ Requirements either get **silently guessed** or spark mid-project **scope creep** disputes.
 
 BriefReady enforces three strict rules:
+
 - **Quote what's confirmed** — Every extracted specification carries the client's exact UTF-16 span quote and line number (`Line N` / `Reply N`).
 - **Flag what's unclear & explicitly excluded** — Subjective terms (`ASAP`, `modern`, `premium`, `flexible`) are flagged automatically, and negations (`no blog`, `don't include SEO`) are routed into an **`Explicitly NOT included`** section instead of false positives.
 - **Keep manual edits separate from client words** — User edits are marked `[User-edited]`, never masquerading as client quotes.
@@ -73,19 +74,19 @@ BriefReady enforces three strict rules:
 
 ## Key Features
 
-| Category | Capability |
-|---|---|
-| **Deterministic Engine (`js/analyzer.js`)** | Pure, reproducible rule-based NLP across 9 dimensions (`0/9`–`9/9` score), UTF-16 evidence provenance, negation detection, and vague-word highlighting — zero external API calls. |
-| **Pass 2 Reply Merge** | Paste one or more client replies (`Reply 1…N`) and re-run merge without silently overwriting conflicts; resolve timeline/budget/scope conflicts explicitly. |
-| **Explicitly NOT Included** | Dedicated `#sec-not-included` brief section (with matching outline counter entry & dashed crimson cards in Light/Dark modes) listing negated items with verbatim quotes. |
-| **Prioritized Questions** | Generates copy-ready client clarification messages grouped by priority (`P1` blocks scope/schedule → `P2` aligns effort/assets → `P3` style/platform/sign-off). |
+| Category                                                    | Capability                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Deterministic Engine (`js/analyzer.js`)**                 | Pure, reproducible rule-based NLP across 9 dimensions (`0/9`–`9/9` score), UTF-16 evidence provenance, negation detection, and vague-word highlighting — zero external API calls.                                                                                                                                                                                                                                                       |
+| **Pass 2 Reply Merge**                                      | Paste one or more client replies (`Reply 1…N`) and re-run merge without silently overwriting conflicts; resolve timeline/budget/scope conflicts explicitly.                                                                                                                                                                                                                                                                             |
+| **Explicitly NOT Included**                                 | Dedicated `#sec-not-included` brief section (with matching outline counter entry & dashed crimson cards in Light/Dark modes) listing negated items with verbatim quotes.                                                                                                                                                                                                                                                                |
+| **Prioritized Questions**                                   | Generates copy-ready client clarification messages grouped by priority (`P1` blocks scope/schedule → `P2` aligns effort/assets → `P3` style/platform/sign-off).                                                                                                                                                                                                                                                                         |
 | **Full-State Share Links (`js/share.js` + `js/crypto.js`)** | Encodes compressed full brief state (`request` up to `50,000` chars, `replies`, `edits`, `exclusions`, optional `resolutions`) directly into `#br1.<payload>` URL fragments **client-side** (max `8,000` URL chars) — the link is never stored by any server. Read-only recipients re-run merge locally via `Share.hydratePayload()` and see upgraded scores (`Ready 7/9 (was 2/9)`) plus the **`incl. client answers (merged)`** chip. |
-| **Scope Drift Radar** | Compares any new mid-project client message against a locked **Agreed Baseline** to spot added features, timeline compression, or budget/platform shifts. |
-| **Exports & Print PDF (`js/export.js`)** | Clean plain-text, Markdown (`## Explicit exclusions`), JSON local backup/restore, and dedicated A4 print layout (`css/print.css`). |
-| **Editorial Stationery UI + Ambient Video** | Self-hosted **Bodoni Moda**, **Gelasio**, and **Raleway** variable `.woff2` fonts (SIL OFL 1.1), Light parchment & Dark espresso themes, WCAG-friendly contrast, `prefers-reduced-motion` support, and a seamless sunlit olive-branch ambient video backdrop (`Everywhere` default, configurable to `Sign-in` or `Off` in Settings). |
-| **Offline-Ready PWA (`sw.js`)** | Versioned app-shell cache (`briefready-shell-v11`) precaching HTML, CSS, JS, and all 5 `.woff2` fonts; bypasses HTTP `206 Partial Content` `<video>` range requests safely. |
-| **Local-first, no third-party calls (AI off)** | Strict `vercel.json` CSP (`font-src 'self'`, `media-src 'self'`, `connect-src 'self'`). With optional AI disabled, `0` third-party network calls; with it enabled + consented, only `/api/suggest` contacts the AI provider. |
-| **Demo-Only Role Sign-In** | Clearly badged **`DEMO ONLY — no real accounts`** with `"Demo account directory"` and `"Demo credentials stay on this device."` copy. |
+| **Scope Drift Radar**                                       | Compares any new mid-project client message against a locked **Agreed Baseline** to spot added features, timeline compression, or budget/platform shifts.                                                                                                                                                                                                                                                                               |
+| **Exports & Print PDF (`js/export.js`)**                    | Clean plain-text, Markdown (`## Explicit exclusions`), JSON local backup/restore, and dedicated A4 print layout (`css/print.css`).                                                                                                                                                                                                                                                                                                      |
+| **Editorial Stationery UI + Ambient Video**                 | Self-hosted **Bodoni Moda**, **Gelasio**, and **Raleway** variable `.woff2` fonts (SIL OFL 1.1), Light parchment & Dark espresso themes, WCAG-friendly contrast, `prefers-reduced-motion` support, and a seamless sunlit olive-branch ambient video backdrop (`Everywhere` default, configurable to `Sign-in` or `Off` in Settings).                                                                                                    |
+| **Offline-Ready PWA (`sw.js`)**                             | Versioned app-shell cache (`briefready-shell-v11`) precaching HTML, CSS, JS, and all 5 `.woff2` fonts; bypasses HTTP `206 Partial Content` `<video>` range requests safely.                                                                                                                                                                                                                                                             |
+| **Local-first, no third-party calls (AI off)**              | Strict `vercel.json` CSP (`font-src 'self'`, `media-src 'self'`, `connect-src 'self'`). With optional AI disabled, `0` third-party network calls; with it enabled + consented, only `/api/suggest` contacts the AI provider.                                                                                                                                                                                                            |
+| **Demo-Only Role Sign-In**                                  | Clearly badged **`DEMO ONLY — no real accounts`** with `"Demo account directory"` and `"Demo credentials stay on this device."` copy.                                                                                                                                                                                                                                                                                                   |
 
 ---
 
@@ -470,15 +471,15 @@ erDiagram
 
 ### `localStorage` Key Inventory
 
-| Key | Purpose | Resilience Feature |
-|---|---|---|
-| `briefready:v1:index` | Project ID registry, `schemaVersion: 1`, cross-tab `rev` counter | Refuses overwriting newer future schema versions; triggers cross-tab conflict banner |
-| `briefready:v1:project:<id>` | Individual per-project JSON document | Isolates corruption; backs up unparseable raw JSON for recovery export |
-| `briefready_projects_v1` | Legacy monolithic key | Auto-migrated cleanly to per-project `v1` keys on startup |
-| `briefready_session_v1` | Active local demo profile | Auto-upgrades legacy placeholder/old demo names to current team names while preserving custom-typed names |
-| `briefready_settings_v1` | `theme`, `ambientVideo`, `reduceMotion`, `textSize` | Defaults: `light`, `everywhere`, `false`, `17` |
-| `briefready_welcome_seen_v1` | Tracks completion of 3-step onboarding tour | Re-openable anytime from the account menu |
-| `briefready_last_radar_v1` | Most recent Scope Drift Radar scan snapshot | Restorable across reloads |
+| Key                          | Purpose                                                          | Resilience Feature                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `briefready:v1:index`        | Project ID registry, `schemaVersion: 1`, cross-tab `rev` counter | Refuses overwriting newer future schema versions; triggers cross-tab conflict banner                      |
+| `briefready:v1:project:<id>` | Individual per-project JSON document                             | Isolates corruption; backs up unparseable raw JSON for recovery export                                    |
+| `briefready_projects_v1`     | Legacy monolithic key                                            | Auto-migrated cleanly to per-project `v1` keys on startup                                                 |
+| `briefready_session_v1`      | Active local demo profile                                        | Auto-upgrades legacy placeholder/old demo names to current team names while preserving custom-typed names |
+| `briefready_settings_v1`     | `theme`, `ambientVideo`, `reduceMotion`, `textSize`              | Defaults: `light`, `everywhere`, `false`, `17`                                                            |
+| `briefready_welcome_seen_v1` | Tracks completion of 3-step onboarding tour                      | Re-openable anytime from the account menu                                                                 |
+| `briefready_last_radar_v1`   | Most recent Scope Drift Radar scan snapshot                      | Restorable across reloads                                                                                 |
 
 ---
 
@@ -486,17 +487,17 @@ erDiagram
 
 Every request is evaluated deterministically out of **9 essential dimensions**:
 
-| # | Dimension Key | Label | Default Priority | Impact |
-|---|---|---|---|---|
-| 1 | `deliverables` | Deliverables | `P1` | Blocks scope |
-| 2 | `features` | Features | `P1` | Blocks scope |
-| 3 | `timeline` | Timeline | `P1` | Blocks schedule |
-| 4 | `audience` | Audience and goal | `P2` | Defines audience |
-| 5 | `content` | Content and assets | `P2` | Clarifies assets |
-| 6 | `budget` | Budget | `P2` | Aligns effort |
-| 7 | `look_and_feel` | Look and feel | `P3` | Visual direction |
-| 8 | `hosting` | Hosting and platform | `P3` | Platform setup |
-| 9 | `approval` | Approval and “done” | `P3` | Defines sign-off *(supports 1–3 word names)* |
+| #   | Dimension Key   | Label                | Default Priority | Impact                                       |
+| --- | --------------- | -------------------- | ---------------- | -------------------------------------------- |
+| 1   | `deliverables`  | Deliverables         | `P1`             | Blocks scope                                 |
+| 2   | `features`      | Features             | `P1`             | Blocks scope                                 |
+| 3   | `timeline`      | Timeline             | `P1`             | Blocks schedule                              |
+| 4   | `audience`      | Audience and goal    | `P2`             | Defines audience                             |
+| 5   | `content`       | Content and assets   | `P2`             | Clarifies assets                             |
+| 6   | `budget`        | Budget               | `P2`             | Aligns effort                                |
+| 7   | `look_and_feel` | Look and feel        | `P3`             | Visual direction                             |
+| 8   | `hosting`       | Hosting and platform | `P3`             | Platform setup                               |
+| 9   | `approval`      | Approval and “done”  | `P3`             | Defines sign-off _(supports 1–3 word names)_ |
 
 ---
 
@@ -504,13 +505,13 @@ Every request is evaluated deterministically out of **9 essential dimensions**:
 
 > **Badge shown in UI:** `DEMO ONLY — no real accounts` · All demo credentials stay strictly on your device (default demo passcode: `briefready-demo-2026`). No passwords or user profiles are ever sent to a server.
 
-| # | Role | Team Member | Avatar | Workspace | Demo Email |
-|---|---|---|---|---|---|
-| 1 | **Design Lead** *(default)* | **Smeet Jariwala** | `SJ` | Studio North | `smeet@studionorth.co` |
-| 2 | **Product Manager** | **Prince Rana** | `PR` | Kestrel Labs | `prince@kestrellabs.io` |
-| 3 | **Agency Producer** | **Shivansh Gupta** | `SG` | Forma Works | `shivansh@formaworks.com` |
-| 4 | **Solo Freelancer** | **Omkar Solat** | `OS` | Independent | `omkar@omkarcreative.design` |
-| 5 | **Client** | **Prafull Mayank Singh** | `PS` | Crumb & Co. Bakery | `prafull@crumbandco.com` |
+| #   | Role                        | Team Member              | Avatar | Workspace          | Demo Email                   |
+| --- | --------------------------- | ------------------------ | ------ | ------------------ | ---------------------------- |
+| 1   | **Design Lead** _(default)_ | **Smeet Jariwala**       | `SJ`   | Studio North       | `smeet@studionorth.co`       |
+| 2   | **Product Manager**         | **Prince Rana**          | `PR`   | Kestrel Labs       | `prince@kestrellabs.io`      |
+| 3   | **Agency Producer**         | **Shivansh Gupta**       | `SG`   | Forma Works        | `shivansh@formaworks.com`    |
+| 4   | **Solo Freelancer**         | **Omkar Solat**          | `OS`   | Independent        | `omkar@omkarcreative.design` |
+| 5   | **Client**                  | **Prafull Mayank Singh** | `PS`   | Crumb & Co. Bakery | `prafull@crumbandco.com`     |
 
 ---
 
@@ -518,24 +519,24 @@ Every request is evaluated deterministically out of **9 essential dimensions**:
 
 BriefReady uses client-side hash routing so every route works on static hosting, offline PWAs, and `file://`:
 
-| Hash Route | View |
-|---|---|
-| `#/signin` | Role-based demo sign-in directory (`DEMO ONLY — no real accounts`) |
-| `#/welcome` | 3-step onboarding walkthrough (*Quote · Flag · Ask*) |
-| `#/new` | New client request composer (paste / `.txt` upload / 3 clickable examples) |
-| `#/history` | All saved local briefs with search, status chips & delete confirmation |
-| `#/project/:id/request` | Highlighted original request with inline margin annotations |
-| `#/project/:id/findings` | Filterable findings list (Confirmed / Unclear / Missing / Excluded) |
-| `#/project/:id/questions` | Prioritized `P1`/`P2`/`P3` clarification questions + copyable email draft |
-| `#/project/:id/brief` | A4 draft brief with inline editable fields, **`#sec-not-included`**, and outline |
-| `#/project/:id/checklist` | Deliverables confirmation checklist + custom item creation |
-| `#/project/:id/reply` | Pass 2 client reply intake + sample reply presets |
-| `#/project/:id/merged` | Side-by-side Pass 1 vs Pass 2 merge summary & conflict resolver |
-| `#/radar` & `#/radar/scan` | Scope Drift Radar baseline comparison & drift report |
-| `#/settings` | Theme (`Light`/`System`/`Dark`), Ambient video (`Everywhere`/`Sign-in`/`Off`), Reduce motion, Text size, Privacy, JSON Backup/Restore, PWA Install & About |
-| `#/states` | Interactive system-states preview (offline banner, empty/error demos) |
-| `#/shared/:id` | Local project read-only share preview |
-| `#br1.<payload>` | **Portable full-state shared brief link** (re-merges locally in any browser) |
+| Hash Route                 | View                                                                                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `#/signin`                 | Role-based demo sign-in directory (`DEMO ONLY — no real accounts`)                                                                                         |
+| `#/welcome`                | 3-step onboarding walkthrough (_Quote · Flag · Ask_)                                                                                                       |
+| `#/new`                    | New client request composer (paste / `.txt` upload / 3 clickable examples)                                                                                 |
+| `#/history`                | All saved local briefs with search, status chips & delete confirmation                                                                                     |
+| `#/project/:id/request`    | Highlighted original request with inline margin annotations                                                                                                |
+| `#/project/:id/findings`   | Filterable findings list (Confirmed / Unclear / Missing / Excluded)                                                                                        |
+| `#/project/:id/questions`  | Prioritized `P1`/`P2`/`P3` clarification questions + copyable email draft                                                                                  |
+| `#/project/:id/brief`      | A4 draft brief with inline editable fields, **`#sec-not-included`**, and outline                                                                           |
+| `#/project/:id/checklist`  | Deliverables confirmation checklist + custom item creation                                                                                                 |
+| `#/project/:id/reply`      | Pass 2 client reply intake + sample reply presets                                                                                                          |
+| `#/project/:id/merged`     | Side-by-side Pass 1 vs Pass 2 merge summary & conflict resolver                                                                                            |
+| `#/radar` & `#/radar/scan` | Scope Drift Radar baseline comparison & drift report                                                                                                       |
+| `#/settings`               | Theme (`Light`/`System`/`Dark`), Ambient video (`Everywhere`/`Sign-in`/`Off`), Reduce motion, Text size, Privacy, JSON Backup/Restore, PWA Install & About |
+| `#/states`                 | Interactive system-states preview (offline banner, empty/error demos)                                                                                      |
+| `#/shared/:id`             | Local project read-only share preview                                                                                                                      |
+| `#br1.<payload>`           | **Portable full-state shared brief link** (re-merges locally in any browser)                                                                               |
 
 ---
 
@@ -543,14 +544,16 @@ BriefReady uses client-side hash routing so every route works on static hosting,
 
 BriefReady ships two **stateless** Vercel serverless functions: `api/health.js` (read-only deployment health) and `api/suggest.js` (optional, consent-gated AI-suggestion proxy — **off by default**, requires `AI_SUGGEST_ENABLED` + a provider key). Neither stores user data — zero database, zero cookies.
 
-
 ### `/api/suggest` (optional AI-suggestion proxy)
+
 - **Purpose:** polishes wording for a brief section/question **after explicit user consent**. Off by default.
 - **Method:** `POST` (all other methods → `405`). Requires `AI_SUGGEST_ENABLED=1` **and** a provider key; otherwise `501` and the app uses its deterministic offline fallback.
 - **Body (JSON):** `{ kind, context }` — `kind` allowlisted (overview, audience, look_and_feel, timeline, budget, hosting, approval, question); `context` accepts flat fields, nested `fields` and `deliverables`, all sanitized to a strict allowlist. The **full client message is never sent** — only title / requirement values / questions / deliverables. 32 KB body cap; per-field length caps; upstream timeout.
 - **Security:** keys are server-side only. **Client consent is not authentication** — the public endpoint can be called directly. Until **Vercel Firewall / edge rate limiting** and **provider spending limits** are configured, keep it off (`AI_SUGGEST_ENABLED=0` kill switch). A same-origin Origin check exists as defense-in-depth only; it is **not** a substitute for rate limiting (which is not currently configured).
 - **Response:** `{ ok, mode: 'ai', provider, text }` on success; `{ ok:false, mode:'fallback' }` on error/timeout so the client falls back offline.
+
 ### `/api/health` (read-only)
+
 - **Live Endpoint:** [https://code-crafters-alpha-ruby.vercel.app/api/health](https://code-crafters-alpha-ruby.vercel.app/api/health)
 - **Allowed Methods:** `GET`, `HEAD`
 - **Cache Header:** `Cache-Control: no-store, max-age=0`
@@ -586,8 +589,8 @@ The app is fully functional **without** any key (deterministic offline suggestio
 
 1. Get an API key from **Google AI Studio** (https://aistudio.google.com/apikey).
 2. On Vercel → Project → **Settings → Environment Variables** → add:
-   - `GOOGLE_AI_API_KEY` = *your key*  (Production + Preview + Development)
-   - *(optional)* `GEMINI_MODEL` = `gemini-3.5-flash-lite` (default; `gemini-2.0-flash` was retired Jun 2026)
+   - `GOOGLE_AI_API_KEY` = _your key_ (Production + Preview + Development)
+   - _(optional)_ `GEMINI_MODEL` = `gemini-3.5-flash-lite` (default; `gemini-2.0-flash` was retired Jun 2026)
 3. Redeploy. Verify: `curl -X POST https://<project>.vercel.app/api/suggest -H "Content-Type: application/json" -d '{"kind":"overview","context":{"title":"test"}}'` → `{"ok":true,"mode":"ai",...}`.
 4. No key? The same call returns `501` and the app transparently switches to its **offline fallback** mode (banner-labelled). The key lives only in Vercel's server env — never in the browser, never in the repo.
 
@@ -677,6 +680,7 @@ node --test tests/briefready.test.js
 ```
 
 **Test Suites Covered (9 Suites · 87 Tests):**
+
 1. Input validation & normalization
 2. Evidence & UTF-16 span provenance
 3. Detection rules & 9 dimensions
@@ -697,23 +701,24 @@ for f in js/*.js api/*.js sw.js tests/*.js; do node --check "$f" || exit 1; done
 
 ## Deployment (Vercel)
 
-- **Live Production Deployment:** [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/)
+- **Live Production Deployment:** [https://briefready-r3-final.vercel.app/](https://briefready-r3-final.vercel.app/)
 
 To deploy or update your own instance:
+
 1. Push the `briefready-video/` directory to your GitHub repository (or run `npx vercel --prod` directly inside `briefready-video/`).
 2. **Framework Preset:** `Other` (no build command needed; output directory is `.`).
 3. Verify after deploy:
-   - Open [`/`](https://code-crafters-alpha-ruby.vercel.app/) → confirm `DEMO ONLY — no real accounts` badge, all 5 team demo names (`Smeet Jariwala`, `Prince Rana`, `Shivansh Gupta`, `Omkar Solat`, `Prafull Mayank Singh`), self-hosted fonts, ambient `.webm`/`.mp4` (`206 Partial Content`), and `0` third-party calls in DevTools Network tab (with optional AI suggestions off).
-   - Open [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health) → confirm `200 OK` JSON with `"mode": "local-first"`, `"storage": "none"`, and `Cache-Control: no-store, max-age=0`.
+   - Open [`/`](https://briefready-r3-final.vercel.app/) → confirm `DEMO ONLY — no real accounts` badge, all 5 team demo names (`Smeet Jariwala`, `Prince Rana`, `Shivansh Gupta`, `Omkar Solat`, `Prafull Mayank Singh`), self-hosted fonts, ambient `.webm`/`.mp4` (`206 Partial Content`), and `0` third-party calls in DevTools Network tab (with optional AI suggestions off).
+   - Open [`/api/health`](https://briefready-r3-final.vercel.app/api/health) → confirm `200 OK` JSON with `"mode": "local-first"`, `"storage": "none"`, and `Cache-Control: no-store, max-age=0`.
    - Test a merged brief share link (`#br1....`) in an **Incognito** window → confirm upgraded score and **`incl. client answers (merged)`** chip render locally.
 
 ---
 
 ## Credits & Licenses
 
-- **Team:** Prafull Mayank Singh · Smeet Jariwala · Prince Rana · Shivansh Gupta · Omkar Solat · 
+- **Team:** Prafull Mayank Singh · Smeet Jariwala · Prince Rana · Shivansh Gupta · Omkar Solat ·
 - **Typography (Self-Hosted):**
-  - *Bodoni Moda* — Indestructible Type (SIL Open Font License 1.1)
-  - *Gelasio* — Eben Sorkin (SIL Open Font License 1.1)
-  - *Raleway* — The League of Moveable Type (SIL Open Font License 1.1)
+  - _Bodoni Moda_ — Indestructible Type (SIL Open Font License 1.1)
+  - _Gelasio_ — Eben Sorkin (SIL Open Font License 1.1)
+  - _Raleway_ — The League of Moveable Type (SIL Open Font License 1.1)
 - **Icons:** Custom inline SVGs (`js/icons.js`, zero external icon font calls)
