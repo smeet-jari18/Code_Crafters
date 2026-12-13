@@ -1,0 +1,25 @@
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run the 139-check verification suite (no dependencies)
+        run: node --test tests/briefready.test.js
+      - name: Static deploy checks
+        run: |
+          test -f vercel.json
+          test -f api/health.js
+          test -f api/suggest.js
+          test -f js/crypto.js
+          test -f js/ai.js
+          test -f manifest.webmanifest
+          test -f sw.js

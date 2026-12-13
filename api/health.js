@@ -24,12 +24,13 @@ module.exports = function handler(req, res) {
   var payload = {
     ok: true,
     service: 'briefready',
-    version: '1.1',
+    version: '1.3.0',
     mode: 'local-first',
     storage: 'none',
     persistence: 'client-side (browser localStorage only)',
     readOnly: true,
-    externalRequests: false,
+    healthCheckExternalCalls: false,
+    optionalAiSuggestion: 'available only when AI_SUGGEST_ENABLED + a provider key are set, and the user consents',
     timestamp: new Date().toISOString()
   };
 

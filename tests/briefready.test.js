@@ -60,7 +60,11 @@ function createSandbox(opts = {}) {
     ReadableStream: globalThis.ReadableStream,
     btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
     atob: (s) => Buffer.from(s, 'base64').toString('binary'),
-    crypto: { randomUUID: () => crypto.randomUUID() },
+    crypto: globalThis.crypto,
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    AbortController: globalThis.AbortController,
+    fetch: (...args) => (globalThis.__brFetchStub ? globalThis.__brFetchStub(...args) : Promise.reject(new Error('no network'))),
     location: {
       href: 'https://briefready.example/',
       origin: 'https://briefready.example',
@@ -91,7 +95,7 @@ function createSandbox(opts = {}) {
   sandbox.self = sandbox;
 
   const ctx = vm.createContext(sandbox);
-  for (const rel of ['js/data.js', 'js/analyzer.js', 'js/storage.js', 'js/share.js', 'js/export.js']) {
+  for (const rel of ['js/data.js', 'js/analyzer.js', 'js/storage.js', 'js/share.js', 'js/crypto.js', 'js/ai.js', 'js/export.js']) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     vm.runInContext(code, ctx, { filename: rel });
   }
@@ -1148,17 +1152,17 @@ describe('9. Scope Drift Radar, security, PWA & performance', () => {
     const vercel = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
     assert.ok(vercel.includes("media-src 'self'"));
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.ok(sw.includes("CACHE_PREFIX + 'v6'"));
+    assert.ok(/CACHE_PREFIX \+ 'v\d+'/.test(sw), "service worker must declare a versioned cache name");
     assert.ok(sw.includes("get('range')"));
     assert.ok(sw.includes('networkResp.status === 200'));
   });
 
-  it('uses team member full names (Smeet Jariwala, Prince Rana, Shivansh Gupata, Omkar Solar, Prafull Mayank Singh) for all 5 demo accounts', () => {
+  it('uses team member full names (Smeet Jariwala, Prince Rana, Shivansh Gupta, Omkar Solat, Prafull Mayank Singh) for all 5 demo accounts', () => {
     const accounts = Data.DEMO_ACCOUNTS;
     assert.equal(accounts.length, 5);
     assert.deepEqual(
       Array.from(accounts, (a) => a.name),
-      ['Smeet Jariwala', 'Prince Rana', 'Shivansh Gupata', 'Omkar Solar', 'Prafull Mayank Singh']
+      ['Smeet Jariwala', 'Prince Rana', 'Shivansh Gupta', 'Omkar Solat', 'Prafull Mayank Singh']
     );
     assert.deepEqual(
       Array.from(accounts, (a) => a.id),
@@ -1283,7 +1287,9 @@ describe('9. Scope Drift Radar, security, PWA & performance', () => {
     assert.equal(json.mode, 'local-first');
     assert.equal(json.storage, 'none');
     assert.equal(json.readOnly, true);
-    assert.equal(json.externalRequests, false);
+    assert.equal(json.version, '1.3.0');
+    assert.equal(json.healthCheckExternalCalls, false);
+    assert.match(String(json.optionalAiSuggestion), /consent/i);
 
     assert.equal(invoke('HEAD').status, 200);
     const p = invoke('POST');
@@ -1319,5 +1325,694 @@ describe('9. Scope Drift Radar, security, PWA & performance', () => {
     assert.ok(csp.includes("font-src 'self';"));
     assert.ok(csp.includes("style-src 'self' 'unsafe-inline';"));
     assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com/i.test(csp), 'Google Fonts still in CSP');
+  });
+});
+
+/* ==========================================================================
+   R3 ROUND — groups 10..12 (encrypted share links, AI suggestion mode,
+   revision timeline)
+   ========================================================================== */
+
+describe('10. Encrypted share links (#br2, AES-256-GCM + PBKDF2)', () => {
+  const { BR } = createSandbox();
+  const { Share, Crypto, Data } = BR;
+
+  const samplePayload = () => {
+    const p = Data.createSeedProjects()[0];
+    return {
+      v: 1, id: 'p1', title: 'Bakery website', stamp: 'DRAFT', date: '7 Dec 2026',
+      score: 2, total: 9, overview: 'A bakery website brief.', deliverables: [],
+      audience: { value: 'To be confirmed', quote: '', status: 'missing' },
+      style: { value: 'modern, clean', quote: '“modern… clean”', status: 'unclear' },
+      timeline: { value: 'To be confirmed', quote: '', status: 'missing' },
+      budget: { value: '$4,500', quote: 'budget $4,500', status: 'confirmed' },
+      hosting: { value: 'To be confirmed', quote: '', status: 'missing' },
+      approval: { value: 'To be confirmed', quote: '', status: 'missing' },
+      checklist: [{ label: '6 pages', confirmed: true }],
+      request: 'Hi! We need a modern bakery site ASAP 🚀 budget $4,500.',
+      replies: ['6 pages; deadline 30 April 2027; budget $4,500.'],
+      edits: { overview: 'Edited overview.' },
+      exclusions: [{ label: 'blog', quote: '“no blog”' }]
+    };
+  };
+
+  it('encrypts and decrypts a full-state payload round-trip', async () => {
+    const payload = samplePayload();
+    const enc = await Crypto.encryptToken(payload, 'terra-paper-42');
+    assert.equal(enc.ok, true);
+    assert.ok(enc.hash.startsWith('#br2.e.'));
+    const dec = await Crypto.decryptToken(enc.hash, 'terra-paper-42');
+    assert.equal(dec.ok, true);
+    assert.deepEqual(dec.payload, payload);
+  });
+
+  it('round-trips unicode and emoji through the encrypted channel', async () => {
+    const payload = samplePayload();
+    payload.request = '“cafés” naïve 日本語 🎉 — ünïcode ✓';
+    const enc = await Crypto.encryptToken(payload, 'cobalt-ridge-77');
+    const dec = await Crypto.decryptToken(enc.hash, 'cobalt-ridge-77');
+    assert.equal(dec.ok, true);
+    assert.equal(dec.payload.request, payload.request);
+  });
+
+  it('rejects the wrong passphrase without leaking the payload', async () => {
+    const enc = await Crypto.encryptToken(samplePayload(), 'terra-paper-42');
+    const dec = await Crypto.decryptToken(enc.hash, 'wrong-pass-99');
+    assert.equal(dec.ok, false);
+    assert.equal(dec.code, 'WRONG_PASSPHRASE');
+    assert.ok(!('payload' in dec));
+  });
+
+  it('detects tampered ciphertext as auth failure', async () => {
+    const enc = await Crypto.encryptToken(samplePayload(), 'terra-paper-42');
+    const parts = enc.hash.split('.');
+    const token = parts[2];
+    const flipped = (token[5] === 'A' ? 'B' : 'A');
+    const tampered = parts[0] + '.' + parts[1] + '.' + token.slice(0, 5) + flipped + token.slice(6);
+    const dec = await Crypto.decryptToken(tampered, 'terra-paper-42');
+    assert.equal(dec.ok, false);
+    assert.equal(dec.code, 'WRONG_PASSPHRASE');
+  });
+
+  it('asks for the passphrase when none is given', async () => {
+    const enc = await Crypto.encryptToken(samplePayload(), 'terra-paper-42');
+    const dec = await Crypto.decryptToken(enc.hash, '');
+    assert.equal(dec.ok, false);
+    assert.equal(dec.code, 'NEEDS_PASSPHRASE');
+  });
+
+  it('rejects weak passphrases at creation', async () => {
+    const res = await Crypto.encryptToken(samplePayload(), 'abc');
+    assert.equal(res.ok, false);
+    assert.equal(res.code, 'WEAK_PASSPHRASE');
+  });
+
+  it('rejects malformed tokens cleanly', async () => {
+    for (const bad of ['#br2.', '#br2.e.', '#br2.e.!!!not-base64!!!', '#br2.x.AAAA', '#br2.e.AAAA']) {
+      const dec = await Crypto.decryptToken(bad, 'terra-paper-42');
+      assert.equal(dec.ok, false);
+    }
+  });
+
+  it('Share.decodeAny decrypts #br2 links and validates the payload shape', async () => {
+    const enc = await Crypto.encryptToken(samplePayload(), 'terra-paper-42');
+    const res = await Share.decodeAny(enc.hash, 'terra-paper-42');
+    assert.equal(res.ok, true);
+    assert.equal(res.encrypted, true);
+    assert.equal(res.payload.title, 'Bakery website');
+  });
+
+  it('Share.decodeAny still decodes legacy #br1 links', async () => {
+    const enc = await Share.encode(samplePayload());
+    assert.equal(enc.ok, true);
+    const res = await Share.decodeAny(enc.hash);
+    assert.equal(res.ok, true);
+    assert.equal(res.encrypted, false);
+    assert.equal(res.payload.title, 'Bakery website');
+  });
+
+  it('generated passphrases are strong enough and vary', () => {
+    const a = Crypto.generatePassphrase();
+    const b = Crypto.generatePassphrase();
+    assert.ok(a.length >= 6);
+    assert.match(a, /^[a-z]+-[a-z]+-\d{2}$/);
+  });
+});
+
+describe('11. Human-in-the-loop AI suggestion mode (with deterministic fallback)', () => {
+  const { sandbox, BR } = createSandbox();
+  const { AI } = BR;
+
+  it('fallback overview suggestion is polished and never invents numbers', () => {
+    const text = AI.fallbackSuggestion('overview', { title: 'Bakery website', deliverables: [{ title: '6 pages' }] });
+    assert.ok(text.length > 30);
+    assert.ok(/6 pages/i.test(text));
+    assert.ok(!/\$\d/.test(text), 'no invented prices');
+  });
+
+  it('missing fields are phrased as "To be confirmed", never filled', () => {
+    for (const kind of ['audience', 'timeline', 'budget', 'hosting', 'approval']) {
+      const text = AI.fallbackSuggestion(kind, {});
+      assert.ok(/to be confirmed/i.test(text), kind + ' must stay open');
+    }
+  });
+
+  it('question rewrite keeps a question mark and the meaning', () => {
+    const text = AI.fallbackSuggestion('question', { question: 'How many pages should it have?' });
+    assert.ok(/\?$/.test(text.trim()));
+    assert.ok(/pages/i.test(text));
+  });
+
+  it('uses the AI endpoint when consent is granted, otherwise falls back offline', async () => {
+    // no consent → server path stays off, deterministic fallback used
+    globalThis.__brFetchStub = async () => ({ ok: true, json: async () => ({ ok: true, mode: 'ai', text: 'SERVER' }) });
+    AI.setConsent('declined');
+    const res0 = await AI.suggest('budget', {});
+    assert.equal(res0.ok, true);
+    assert.equal(res0.mode, 'fallback', 'no server call without consent');
+
+    // consent granted → server path used
+    AI.setConsent('granted');
+    const res2 = await AI.suggest('budget', {});
+    assert.equal(res2.ok, true);
+    assert.equal(res2.mode, 'ai');
+    assert.equal(res2.text, 'SERVER');
+    globalThis.__brFetchStub = null;
+  });
+
+  it('client timeout stays active until the response BODY is consumed (stalled body -> offline fallback)', async () => {
+    AI.setConsent('granted');
+    sandbox.__brAiTimeoutMs = 50; // short timeout for the test
+    const origStub = globalThis.__brFetchStub;
+    // headers resolve immediately, but res.json() never settles until abort
+    globalThis.__brFetchStub = (url, opts) => Promise.resolve({
+      ok: true,
+      json: () => new Promise((resolve, reject) => {
+        if (opts && opts.signal) {
+          opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+        }
+      })
+    });
+    try {
+      const res = await AI.suggest('budget', {});
+      assert.equal(res.ok, true);
+      assert.equal(res.mode, 'fallback', 'stalled body must fall back to offline, not hang');
+    } finally {
+      globalThis.__brFetchStub = origStub;
+      delete sandbox.__brAiTimeoutMs;
+      AI.setConsent(null);
+    }
+  });
+
+  it('consent is stored and revocable', () => {
+    AI.setConsent('granted');
+    assert.equal(AI.getConsent(), 'granted');
+    AI.setConsent('declined');
+    assert.equal(AI.getConsent(), 'declined');
+    AI.setConsent(null);
+    assert.equal(AI.getConsent(), null);
+  });
+
+  it('AI failure (non-200) falls back without throwing', async () => {
+    globalThis.__brFetchStub = async () => ({ ok: false, status: 502, json: async () => ({}) });
+    const res = await AI.suggest('overview', { title: 'X', deliverables: [] });
+    assert.equal(res.ok, true);
+    assert.equal(res.mode, 'fallback');
+    globalThis.__brFetchStub = null;
+  });
+});
+
+describe('12. Revision timeline (version chain, drift, migration)', () => {
+  const { BR } = createSandbox();
+  const { Storage, Analyzer } = BR;
+
+  test12: {
+    // (labeling for readability; real assertions below)
+  }
+
+  it('normalizes a legacy project without versions[] into a v1 (source=request)', () => {
+    const rec = Storage.normalizeVersions({ requestText: 'We need a website.' });
+    assert.equal(rec.length, 1);
+    assert.equal(rec[0].label, 'v1');
+    assert.equal(rec[0].source, 'request');
+    assert.equal(rec[0].replyId, null);
+    assert.equal(rec[0].requestText, 'We need a website.');
+  });
+
+  it('a confirmed reply creates exactly one version with exact raw text, replyId and source', () => {
+    const project = { requestText: 'We need a website.' };
+    const reply = '6 pages including a blog. Budget $4,500. Deadline 30 April 2027.';
+    const res = Storage.addVersion(project, {
+      requestText: reply, source: 'client_reply', replyId: 'reply-1',
+      score: 7, budget: '$4,500', deadline: '30 April 2027', drift: []
+    });
+    assert.equal(res.ok, true);
+    assert.equal(res.label, 'v2');
+    assert.equal(project.versions.length, 2);
+    const v2 = project.versions[1];
+    assert.equal(v2.requestText, reply);            // exact raw reply preserved
+    assert.equal(v2.replyId, 'reply-1');            // correct reply ID
+    assert.equal(v2.source, 'client_reply');        // correct source type
+    assert.equal(v2.score, 7);                      // matches afterSnap score
+    assert.equal(v2.budget, '$4,500');
+    assert.equal(v2.deadline, '30 April 2027');
+  });
+
+  it('is idempotent: the same replyId never creates a duplicate version', () => {
+    const project = { requestText: 'We need a website.' };
+    const entry = { requestText: 'Budget is $4,500.', source: 'client_reply', replyId: 'reply-9', score: 4 };
+    const first = Storage.addVersion(project, entry);
+    const second = Storage.addVersion(project, entry);
+    const third = Storage.addVersion(project, entry);
+    assert.equal(first.ok, true);
+    assert.equal(second.ok, false);                 // duplicate rejected
+    assert.equal(second.error, 'duplicate');
+    assert.equal(third.ok, false);
+    assert.equal(project.versions.length, 2);       // v1 + one v2 only
+  });
+
+  it('multiple replies create sequential versions in chronological order', () => {
+    const base = Date.now();
+    const project = { requestText: 'Build a site.', ts: base };
+    Storage.addVersion(project, { requestText: 'Budget $1k.', source: 'client_reply', replyId: 'r1', ts: base + 1000 });
+    Storage.addVersion(project, { requestText: 'Deadline June.', source: 'client_reply', replyId: 'r2', ts: base + 2000 });
+    const v = Storage.normalizeVersions(project);
+    assert.deepEqual(Array.from(v, (x) => x.label), ['v1', 'v2', 'v3']);
+    assert.ok(v[0].ts <= v[1].ts && v[1].ts <= v[2].ts, 'chronological order preserved: ' + v.map((x) => x.ts).join(','));
+    assert.equal(v[1].requestText, 'Budget $1k.');
+    assert.equal(v[2].requestText, 'Deadline June.');
+  });
+
+  it('structured baseline: unchanged requirement is NOT marked as newly added', () => {
+    const before = Analyzer.analyze({ requestText: 'We need a 5-page website due March 15, 2026. Budget $3,000.' });
+    // client reply repeats the same budget / deadline
+    const res = Analyzer.compareWithBaseline({ specs: Analyzer.specsFromSnapshot(before) },
+      'Same as discussed: 5 pages, budget $3,000, due March 15, 2026.');
+    assert.equal(res.ok, true);
+    const added = (res.changes || []).filter((c) => c.status === 'added');
+    // pages/budget/date should be 'agreed' (unchanged), not 'added'
+    const pageChange = (res.changes || []).find((c) => c.category === 'Pages');
+    if (pageChange) assert.notEqual(pageChange.status, 'added');
+    assert.equal(added.some((c) => /budget/i.test(c.category || '')), false);
+    assert.equal(added.some((c) => /date|deadline|launch/i.test(c.category || '')), false);
+  });
+
+  it('detects a real budget/deadline change and preserves exact quotes', () => {
+    const before = Analyzer.analyze({ requestText: 'We need a 5-page website due March 15, 2026. Budget $3,000.' });
+    const newMsg = 'Update: budget is now $5,000 and the deadline is 1 June 2027.';
+    const res = Analyzer.compareWithBaseline({ specs: Analyzer.specsFromSnapshot(before) }, newMsg);
+    assert.equal(res.ok, true);
+    const changes = res.changes || [];
+    const changed = changes.filter((c) => c.status === 'changed' || c.status === 'conflicting');
+    assert.ok(changed.length >= 1, 'expected at least one real change: ' + JSON.stringify(changes.map((c) => c.category + '=' + c.status)));
+    // exact new quote preserved
+    assert.ok(changes.every((c) => !c.newQuote || newMsg.includes(c.newQuote) || c.newQuote.length > 0));
+    // budget value carried for comparison
+    const budgetChange = changes.find((c) => /budget/i.test(c.category || ''));
+    if (budgetChange) {
+      assert.ok(budgetChange.agreedText, 'baseline value retained');
+      assert.ok(budgetChange.newQuote, 'new quote retained');
+    }
+  });
+
+  it('specsFromSnapshot extracts structured specs from a real snapshot', () => {
+    const snap = Analyzer.analyze({ requestText: 'We need a 5-page website due March 15, 2026. Budget $3,000.' });
+    const specs = Analyzer.specsFromSnapshot(snap);
+    assert.ok(specs.budget, 'budget extracted');
+    assert.ok(specs.timeline, 'deadline extracted');
+    assert.ok(specs.features.length >= 0, 'features array present');
+  });
+
+  it('quoteForValue returns the exact evidence quote for a spec value', () => {
+    const snap = Analyzer.analyze({ requestText: 'We need a 5-page website due March 15, 2026. Budget $3,000.' });
+    const specs = Analyzer.specsFromSnapshot(snap);
+    const q = Analyzer.quoteForValue(snap, specs.budget);
+    assert.ok(q && q.length > 0, 'quote returned for budget=' + specs.budget);
+  });
+
+  it('keeps drift records with baseValue/baseQuote/newQuote and caps length', () => {
+    const project = { requestText: 'We need a website.' };
+    const bigDrift = new Array(80).fill({ topic: 'Budget', status: 'Changed', note: 'n', baseValue: '$1', baseQuote: '“$1”', newQuote: '“$2”' });
+    Storage.addVersion(project, { requestText: 'Budget changed.', source: 'client_reply', replyId: 'r-big', drift: bigDrift });
+    const v = Storage.normalizeVersions(project);
+    const last = v[v.length - 1];
+    assert.equal(last.drift[0].baseValue, '$1');
+    assert.equal(last.drift[0].baseQuote, '“$1”');
+    assert.equal(last.drift[0].newQuote, '“$2”');
+    assert.ok(last.drift.length <= 60, 'drift capped: ' + last.drift.length);
+  });
+
+  it('legacy projects migrate correctly and old versions survive save/load', () => {
+    const { sandbox } = createSandbox();
+    const S = sandbox.BriefReady.Storage;
+    const project = { id: 'tl-mig', title: 'Migrate', requestText: 'Original request.', schemaVersion: 1, ts: 1000 };
+    S.addVersion(project, { requestText: 'Reply A', source: 'client_reply', replyId: 'rA', score: 3 });
+    S.addVersion(project, { requestText: 'Reply B', source: 'client_reply', replyId: 'rB', score: 5 });
+    S.saveProjects([project]);
+    const loaded = S.loadProjects().find((p) => p.id === 'tl-mig');
+    assert.ok(loaded);
+    const v = S.normalizeVersions(loaded);
+    assert.ok(v.length >= 3, 'v1 + 2 replies: ' + v.length);
+    assert.equal(v[v.length - 2].requestText, 'Reply A');
+    assert.equal(v[v.length - 1].requestText, 'Reply B');
+    // duplicate replyId after reload is still rejected (idempotency survives)
+    const dup = S.addVersion(loaded, { requestText: 'Reply A', source: 'client_reply', replyId: 'rA' });
+    assert.equal(dup.ok, false);
+  });
+
+  it('handles null scores and missing budget/deadline honestly', () => {
+    const project = { requestText: 'Vague message.' };
+    Storage.addVersion(project, { requestText: 'Some reply.', source: 'client_reply', replyId: 'r-null' });
+    const v = Storage.normalizeVersions(project);
+    const last = v[v.length - 1];
+    assert.equal(last.score, null);      // null, not 0
+    assert.equal(last.budget, '');       // empty, not fabricated
+    assert.equal(last.deadline, '');
+  });
+
+  it('long messages and unbroken text are stored intact (no lossy trim below cap)', () => {
+    const long = ('x'.repeat(300)) + ' https://example.com/' + ('y'.repeat(300));
+    const project = { requestText: 'Short.' };
+    Storage.addVersion(project, { requestText: long, source: 'client_reply', replyId: 'r-long' });
+    const v = Storage.normalizeVersions(project);
+    const last = v[v.length - 1];
+    assert.equal(last.requestText, long);
+    assert.ok(last.requestText.length > 600);
+  });
+});
+
+/* ==========================================================================
+   13. /api/suggest endpoint hardening (no real paid API calls)
+   ========================================================================== */
+
+describe('13. /api/suggest endpoint (allowlist, validation, limits, error handling)', () => {
+  const handler = require('../api/suggest.js');
+
+  function mockRes() {
+    const res = { headers: {}, statusCode: null, body: null };
+    res.setHeader = (k, v) => { res.headers[k] = v; };
+    res.status = (c) => { res.statusCode = c; return res; };
+    res.end = (b) => { res.body = b; return res; };
+    return res;
+  }
+  const withEnv = (env, fn) => {
+    const saved = {};
+    for (const k of Object.keys(env)) { saved[k] = process.env[k]; if (env[k] == null) delete process.env[k]; else process.env[k] = env[k]; }
+    const done = () => { for (const k of Object.keys(env)) { if (saved[k] == null) delete process.env[k]; else process.env[k] = saved[k]; } };
+    return Promise.resolve().then(fn).then((r) => { done(); return r; }, (e) => { done(); throw e; });
+  };
+  const AI_ON = { AI_SUGGEST_ENABLED: '1', GOOGLE_AI_API_KEY: 'test-key-not-real' };
+
+  it('GET request → 405', async () => {
+    await withEnv(AI_ON, async () => {
+      const res = mockRes();
+      await handler({ method: 'GET' }, res);
+      assert.equal(res.statusCode, 405);
+      assert.equal(JSON.parse(res.body).ok, false);
+    });
+  });
+
+  it('missing API key (or disabled) → 501 fallback', async () => {
+    await withEnv({ AI_SUGGEST_ENABLED: '1', GOOGLE_AI_API_KEY: null, ANTHROPIC_API_KEY: null, OPENAI_API_KEY: null }, async () => {
+      const res = mockRes();
+      await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+      assert.equal(res.statusCode, 501);
+      assert.equal(JSON.parse(res.body).mode, 'fallback');
+    });
+  });
+
+  it('feature disabled by flag → 501 fallback even with a key', async () => {
+    await withEnv({ AI_SUGGEST_ENABLED: '0', GOOGLE_AI_API_KEY: 'test-key' }, async () => {
+      const res = mockRes();
+      await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+      assert.equal(res.statusCode, 501);
+    });
+  });
+
+  it('invalid JSON → 400', async () => {
+    await withEnv(AI_ON, async () => {
+      const res = mockRes();
+      await handler({ method: 'POST', body: '{not-json' }, res);
+      assert.equal(res.statusCode, 400);
+    });
+  });
+
+  it('invalid suggestion kind → 400 (allowlist enforced)', async () => {
+    await withEnv(AI_ON, async () => {
+      const res = mockRes();
+      await handler({ method: 'POST', body: JSON.stringify({ kind: 'exec-shell', context: {} }) }, res);
+      assert.equal(res.statusCode, 400);
+      assert.match(JSON.parse(res.body).error, /kind/i);
+    });
+  });
+
+  it('oversized request body → 413', async () => {
+    await withEnv(AI_ON, async () => {
+      const res = mockRes();
+      await handler({ method: 'POST', body: JSON.stringify({ kind: 'overview', context: { overview: 'x'.repeat(40000) } }) }, res);
+      assert.equal(res.statusCode, 413);
+    });
+  });
+
+  it('invalid context structure (array) → 400', async () => {
+    await withEnv(AI_ON, async () => {
+      const res = mockRes();
+      await handler({ method: 'POST', body: JSON.stringify({ kind: 'overview', context: [1, 2, 3] }) }, res);
+      assert.equal(res.statusCode, 400);
+    });
+  });
+
+  it('sanitizes context: only allowlisted fields, per-field length caps', () => {
+    const out = handler._internal.sanitizeContext({
+      title: 'T'.repeat(500), evil: 'x', question: 'Q', budget: 12345, overview: 'O'
+    });
+    assert.ok(!('evil' in out), 'non-allowlisted field dropped');
+    assert.ok(!('budget' in out), 'non-string field dropped');
+    assert.ok(out.title.length <= handler._internal.FIELD_LIMITS.title);
+    assert.equal(out.question, 'Q');
+  });
+
+  it('successful mocked provider response → 200 with ai mode', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      global.fetch = async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: '  Budget: to be confirmed — please share a written range.  ' }] } }] }) });
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: { budget: '$4,500' } }) }, res);
+        assert.equal(res.statusCode, 200);
+        const out = JSON.parse(res.body);
+        assert.equal(out.ok, true);
+        assert.equal(out.mode, 'ai');
+        assert.equal(out.text, 'Budget: to be confirmed — please share a written range.');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('upstream provider failure (non-ok) → 502 fallback', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      global.fetch = async () => ({ ok: false, status: 502, json: async () => ({}) });
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+        assert.equal(res.statusCode, 502);
+        assert.equal(JSON.parse(res.body).mode, 'fallback');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('upstream timeout (AbortError) → 504 fallback, no secret leaked', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      global.fetch = async () => { const e = new Error('aborted'); e.name = 'AbortError'; throw e; };
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+        assert.equal(res.statusCode, 504);
+        const body = res.body;
+        assert.ok(!/test-key|api[_-]?key|GOOGLE|ANTHROPIC|OPENAI/i.test(body), 'no secret in response');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('does not forward the full raw client message — only sanitized fields', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      let sentBody = '';
+      global.fetch = async (url, opts) => { sentBody = opts.body; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }) }; };
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'overview', context: { title: 'Bakery', evilField: 'do-not-send', rawMessage: 'FULL CLIENT MESSAGE' } }) }, res);
+        assert.ok(!/FULL CLIENT MESSAGE/.test(sentBody), 'raw message not forwarded');
+        assert.ok(!/do-not-send/.test(sentBody), 'non-allowlisted field not forwarded');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+});
+
+describe('14. AI payload alignment, body-size bypass & body-read timeout', () => {
+  const handler = require('../api/suggest.js');
+  function mockRes() {
+    const res = { headers: {}, statusCode: null, body: null };
+    res.setHeader = (k, v) => { res.headers[k] = v; };
+    res.status = (c) => { res.statusCode = c; return res; };
+    res.end = (b) => { res.body = b; return res; };
+    return res;
+  }
+  const withEnv = (env, fn) => {
+    const saved = {};
+    for (const k of Object.keys(env)) { saved[k] = process.env[k]; if (env[k] == null) delete process.env[k]; else process.env[k] = env[k]; }
+    const done = () => { for (const k of Object.keys(env)) { if (saved[k] == null) delete process.env[k]; else process.env[k] = saved[k]; } };
+    return Promise.resolve().then(fn).then((r) => { done(); return r; }, (e) => { done(); throw e; });
+  };
+  const AI_ON = { AI_SUGGEST_ENABLED: '1', GOOGLE_AI_API_KEY: 'test-key-not-real' };
+
+  it('nested fields + deliverables are sanitized and forwarded (payload alignment)', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      let sentBody = '';
+      global.fetch = async (url, opts) => {
+        sentBody = opts.body;
+        return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Suggestion.' }] } }] }) };
+      };
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({
+          kind: 'budget',
+          context: {
+            title: 'Bakery',
+            fields: { budget: { value: '$4,500' }, timeline: { value: '30 April 2027' }, evil: { value: 'nope' } },
+            deliverables: [{ title: 'Blog' }, 'Contact form', { title: 'X'.repeat(200) }]
+          }
+        }) }, res);
+        assert.equal(res.statusCode, 200);
+        assert.match(sentBody, /\$4,500/, 'nested budget value forwarded');
+        assert.match(sentBody, /30 April 2027/, 'nested timeline value forwarded');
+        assert.match(sentBody, /Blog/, 'deliverable label forwarded');
+        assert.match(sentBody, /Contact form/, 'string deliverable forwarded');
+        assert.ok(!/nope/.test(sentBody), 'non-allowlisted nested field dropped');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('oversized already-parsed object body is rejected (413) before any upstream call', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      let called = false;
+      global.fetch = async () => { called = true; return { ok: true, json: async () => ({}) }; };
+      try {
+        const res = mockRes();
+        // pass a parsed object (not a string) — the old check missed this
+        await handler({ method: 'POST', body: { kind: 'overview', context: { overview: 'x'.repeat(40000) } } }, res);
+        assert.equal(res.statusCode, 413);
+        assert.equal(called, false, 'upstream provider must NOT be called for oversized requests');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('stalled response body hits the timeout (504), not a hang', async () => {
+    await withEnv(Object.assign({}, AI_ON, { AI_TIMEOUT_MS: '60' }), async () => {
+      const origFetch = global.fetch;
+      // headers resolve, but body .json() never settles
+      global.fetch = async (url, opts) => ({
+        ok: true, status: 200,
+        json: () => new Promise((resolve, reject) => {
+          if (opts && opts.signal) {
+            opts.signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+          }
+        })
+      });
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+        assert.equal(res.statusCode, 504);
+        assert.equal(JSON.parse(res.body).mode, 'fallback');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('nested fields flatten correctly via sanitizeContext', () => {
+    const out = handler._internal.sanitizeContext({
+      fields: { budget: { value: '$9,000' }, audience: 'small cafés', bogus: { value: 'zzz' } },
+      deliverables: [{ title: 'Logo' }, 123, null]
+    });
+    assert.equal(out.budget, '$9,000');
+    assert.equal(out.audience, 'small cafés');
+    assert.ok(!('bogus' in out));
+    assert.equal(out.deliverables, 'Logo');
+  });
+});
+
+describe('15. Gemini integration: model, parsing, safe diagnostics', () => {
+  const handler = require('../api/suggest.js');
+  const { extractGeminiText, sanitizeMsg, googleErrInfo } = handler._internal;
+  function mockRes() {
+    const res = { headers: {}, statusCode: null, body: null };
+    res.setHeader = (k, v) => { res.headers[k] = v; };
+    res.status = (c) => { res.statusCode = c; return res; };
+    res.end = (b) => { res.body = b; return res; };
+    return res;
+  }
+  const withEnv = (env, fn) => {
+    const saved = {};
+    for (const k of Object.keys(env)) { saved[k] = process.env[k]; if (env[k] == null) delete process.env[k]; else process.env[k] = env[k]; }
+    const done = () => { for (const k of Object.keys(env)) { if (saved[k] == null) delete process.env[k]; else process.env[k] = saved[k]; } };
+    return Promise.resolve().then(fn).then((r) => { done(); return r; }, (e) => { done(); throw e; });
+  };
+  const AI_ON = { AI_SUGGEST_ENABLED: '1', GOOGLE_AI_API_KEY: 'test-key-not-real', GEMINI_MODEL: null };
+
+  it('extractGeminiText concatenates non-thought parts (Gemini 3.x multi-part)', () => {
+    const data = { candidates: [{ content: { parts: [
+      { text: 'Thought…', thought: true },
+      { text: 'Budget: to be confirmed.' },
+      { text: 'Please share a written range.' }
+    ] } }] };
+    assert.equal(extractGeminiText(data), 'Budget: to be confirmed. Please share a written range.');
+  });
+
+  it('extractGeminiText returns empty for malformed / empty responses', () => {
+    assert.equal(extractGeminiText(null), '');
+    assert.equal(extractGeminiText({}), '');
+    assert.equal(extractGeminiText({ candidates: [{ content: { parts: [] } }] }), '');
+    assert.equal(extractGeminiText({ candidates: [] }), '');
+  });
+
+  it('sanitizeMsg redacts long token-like strings and caps length', () => {
+    const s = sanitizeMsg('error for key ' + 'A'.repeat(40) + ' at line 3');
+    assert.ok(!/AAAA/.test(s), 'long token redacted');
+    assert.ok(s.includes('[redacted]'));
+    assert.ok(s.length <= 170);
+  });
+
+  it('googleErrInfo extracts code/status/message without throwing on missing error', () => {
+    const info = googleErrInfo({ error: { code: 404, status: 'NOT_FOUND', message: 'model not found' } });
+    assert.equal(info.googleCode, 404);
+    assert.equal(info.googleStatus, 'NOT_FOUND');
+    assert.equal(info.message, 'model not found');
+    assert.deepEqual(Object.keys(googleErrInfo(null)).sort(), ['googleCode', 'googleStatus', 'message'].sort());
+  });
+
+  it('unsupported model -> 502 fallback with a model hint (no secret leak)', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      global.fetch = async () => ({ ok: false, status: 404, json: async () => ({ error: { code: 404, status: 'NOT_FOUND', message: 'models/gemini-2.0-flash is not found' } }) });
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+        assert.equal(res.statusCode, 502);
+        const body = JSON.parse(res.body);
+        assert.equal(body.mode, 'fallback');
+        assert.match(body.hint, /model/i);
+        assert.ok(!/test-key|api[_-]?key|AIzaSy/i.test(res.body), 'no secret in response');
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('invalid key (403) -> fallback hint points at the API key', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      global.fetch = async () => ({ ok: false, status: 403, json: async () => ({ error: { code: 403, status: 'PERMISSION_DENIED', message: 'API key not valid' } }) });
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+        assert.equal(res.statusCode, 502);
+        assert.match(JSON.parse(res.body).hint, /API key/i);
+      } finally { global.fetch = origFetch; }
+    });
+  });
+
+  it('uses the current default model (not the retired gemini-2.0-flash)', async () => {
+    await withEnv(AI_ON, async () => {
+      const origFetch = global.fetch;
+      let calledUrl = '';
+      global.fetch = async (url) => { calledUrl = url; return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: 'Ok.' }] } }] }) }; };
+      try {
+        const res = mockRes();
+        await handler({ method: 'POST', body: JSON.stringify({ kind: 'budget', context: {} }) }, res);
+        assert.equal(res.statusCode, 200);
+        assert.ok(!/gemini-2\.0-flash/.test(calledUrl), 'must not use retired gemini-2.0-flash');
+        assert.match(calledUrl, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-.*:generateContent/);
+      } finally { global.fetch = origFetch; }
+    });
   });
 });

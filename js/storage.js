@@ -175,9 +175,92 @@
     return { ok: true };
   }
 
+  /* ---- Revision timeline (R3): every project keeps a versions[] chain ---- */
+  function normalizeDrift(list) {
+    if (!Array.isArray(list)) return [];
+    return list.slice(0, 60).map(function (d) {
+      return {
+        topic: String((d && d.topic) || '').slice(0, 80),
+        status: String((d && d.status) || '').slice(0, 24),
+        note: String((d && d.note) || '').slice(0, 200),
+        baseValue: String((d && d.baseValue) || '').slice(0, 160),
+        baseQuote: String((d && d.baseQuote) || '').slice(0, 240),
+        newQuote: String((d && d.newQuote) || '').slice(0, 240)
+      };
+    });
+  }
+
+  function normalizeVersions(p) {
+    var out = [];
+    if (p && Array.isArray(p.versions)) {
+      for (var i = 0; i < p.versions.length; i++) {
+        var v = p.versions[i];
+        if (!v || typeof v !== 'object') continue;
+        var msg = typeof v.requestText === 'string' ? v.requestText : (typeof v.messageText === 'string' ? v.messageText : '');
+        if (!msg.trim()) continue;
+        var src = String(v.source || '').slice(0, 20);
+        if (src !== 'request' && src !== 'client_reply') src = (out.length === 0 ? 'request' : 'client_reply');
+        out.push({
+          id: String(v.id || ('v' + (out.length + 1))).slice(0, 48),
+          label: String(v.label || ('v' + (out.length + 1))).slice(0, 40),
+          ts: typeof v.ts === 'number' ? v.ts : Date.now(),
+          requestText: msg.slice(0, 50000),
+          source: src,
+          replyId: typeof v.replyId === 'string' && v.replyId ? v.replyId.slice(0, 60) : null,
+          score: typeof v.score === 'number' ? Math.max(0, Math.min(9, v.score)) : null,
+          budget: String(v.budget || '').slice(0, 80),
+          deadline: String(v.deadline || '').slice(0, 80),
+          drift: normalizeDrift(v.drift)
+        });
+      }
+    }
+    if (!out.length && p && typeof p.requestText === 'string' && p.requestText.trim()) {
+      out.push({
+        id: 'v1', label: 'v1', ts: typeof p.ts === 'number' ? p.ts : Date.now(),
+        requestText: String(p.requestText).slice(0, 50000),
+        source: 'request', replyId: null, score: null, budget: '', deadline: '', drift: []
+      });
+    }
+    return out;
+  }
+
+  /* Add a revision version. Idempotent: a given replyId never creates two versions. */
+  function addVersion(project, entry) {
+    if (!project) return { ok: false, error: 'No project.' };
+    entry = entry || {};
+    var versions = normalizeVersions(project).slice();
+    var replyId = typeof entry.replyId === 'string' && entry.replyId ? entry.replyId.slice(0, 60) : null;
+    if (replyId) {
+      for (var i = 0; i < versions.length; i++) {
+        if (versions[i].replyId === replyId) {
+          return { ok: false, error: 'duplicate', label: versions[i].label, versions: versions };
+        }
+      }
+    }
+    var msg = String(entry.requestText || entry.messageText || '').slice(0, 50000);
+    if (!msg.trim()) return { ok: false, error: 'empty', versions: versions };
+    var label = 'v' + (versions.length + 1);
+    var src = entry.source === 'request' ? 'request' : (entry.source === 'client_reply' ? 'client_reply' : (versions.length === 0 ? 'request' : 'client_reply'));
+    versions.push({
+      id: label + '-' + Date.now().toString(36),
+      label: label,
+      ts: typeof entry.ts === 'number' ? entry.ts : Date.now(),
+      requestText: msg,
+      source: src,
+      replyId: replyId,
+      score: typeof entry.score === 'number' ? Math.max(0, Math.min(9, entry.score)) : null,
+      budget: String(entry.budget || '').slice(0, 80),
+      deadline: String(entry.deadline || '').slice(0, 80),
+      drift: normalizeDrift(entry.drift)
+    });
+    project.versions = versions;
+    return { ok: true, label: label, versions: versions };
+  }
+
   function normalizeProjectRecord(p) {
     var out = Object.assign({}, p);
     out.schemaVersion = SCHEMA_VERSION;
+    out.versions = normalizeVersions(p);
     if (typeof out.revision !== 'number' || out.revision < 1) out.revision = 1;
     if (typeof out.title !== 'string' || !out.title.trim()) out.title = 'Untitled project';
     if (!Array.isArray(out.replies)) out.replies = [];
@@ -561,6 +644,8 @@
   testStorage();
 
   NS.Storage = {
+    addVersion: addVersion,
+    normalizeVersions: normalizeVersions,
     SCHEMA_VERSION: SCHEMA_VERSION,
     PROJECT_PREFIX: PROJECT_PREFIX,
     KEYS: KEYS,

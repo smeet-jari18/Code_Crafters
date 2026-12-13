@@ -1452,7 +1452,10 @@
 
   /* ---------- Build Baseline Snapshot from Project ---------- */
 
-  function snapshotBaseline(project, snapshot) {
+  /* Extract the structured spec set from any analysed snapshot.
+     Used both by the Radar baseline and by timeline revision comparison.
+     Note: a snapshot spec set is NOT an approved baseline on its own. */
+  function specsFromSnapshot(snapshot) {
     var specs = {
       pages: null,
       primaryFeature: null,
@@ -1465,7 +1468,8 @@
       approval: null,
       audience: null
     };
-    snapshot.confirmedFindings.forEach(function (f) {
+    var findings = (snapshot && snapshot.confirmedFindings) || [];
+    findings.forEach(function (f) {
       if (f.topicKey === 'pages_count') specs.pages = f.label;
       if (f.dimension === 'features') {
         specs.features.push(f.label);
@@ -1479,6 +1483,32 @@
       if (f.dimension === 'approval' && !specs.approval) specs.approval = f.label;
       if (f.dimension === 'audience' && !specs.audience) specs.audience = f.label;
     });
+    return specs;
+  }
+
+  /* Find the exact evidence quote backing a given spec label in a snapshot. */
+  function quoteForValue(snapshot, value) {
+    if (!snapshot || !value) return '';
+    var findings = snapshot.confirmedFindings || [];
+    for (var i = 0; i < findings.length; i++) {
+      var f = findings[i];
+      if (f.label === value && f.evidence && f.evidence[0] && f.evidence[0].quote) return f.evidence[0].quote;
+    }
+    return '';
+  }
+
+  function formatAgreedDate(iso) {
+    var d = iso ? new Date(iso) : new Date();
+    if (isNaN(d.getTime())) d = new Date();
+    try {
+      return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) {
+      return d.toISOString().slice(0, 10);
+    }
+  }
+
+  function snapshotBaseline(project, snapshot) {
+    var specs = specsFromSnapshot(snapshot);
 
     // Build concise summary list for Radar left card
     var summaryItems = [];
@@ -1489,11 +1519,12 @@
     if (summaryItems.length < 3 && specs.style) summaryItems.push({ key: 'Style', value: specs.style });
     if (summaryItems.length < 3 && specs.hosting) summaryItems.push({ key: 'Platform', value: specs.hosting });
 
+    var nowIso = new Date().toISOString();
     return {
       projectId: project.id,
       title: project.title,
-      agreedAt: new Date().toISOString(),
-      agreedDateLabel: '6 Dec 2026',
+      agreedAt: project && project.agreedAt ? project.agreedAt : nowIso,
+      agreedDateLabel: formatAgreedDate(project && project.agreedAt ? project.agreedAt : nowIso),
       score: snapshot.score,
       verified: true,
       specs: specs,
@@ -1510,6 +1541,8 @@
     analyze: buildSnapshot,
     compareWithBaseline: compareWithBaseline,
     snapshotBaseline: snapshotBaseline,
+    specsFromSnapshot: specsFromSnapshot,
+    quoteForValue: quoteForValue,
     createImmutableSnapshot: createImmutableSnapshot,
     validateSpan: validateSpan
   };

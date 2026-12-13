@@ -4,9 +4,9 @@
 
 **Live Demo:** [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) · **Health Endpoint:** [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health)
 
-**Version:** `1.1` · **Stack:** Pure Vanilla HTML / CSS / JS (Zero Build Step, Zero Frameworks) · **Architecture:** Local-First PWA (`0` External Requests) · **Tests:** `87 / 87` Passing (`node --test`) · **Hosting:** Vercel Static + Read-Only Serverless `/api/health`
+**Version:** `1.3.0` · **Stack:** Pure Vanilla HTML / CSS / JS (Zero Build Step, Zero Frameworks) · **Architecture:** Local-First PWA (no third-party requests for analysis; optional consent-gated AI proxy) · **Tests:** `139 / 139` Passing (`node --test`) · **Hosting:** Vercel Static + read-only `/api/health` + optional consent-gated `/api/suggest`
 
-**BriefReady** turns messy, ambiguous client messages (chats, emails, intake notes) into **evidenced draft briefs**, **verbatim exclusion lists**, **prioritized clarification questions**, **merged Pass 2 updates**, **full-state serverless share links**, and **Scope Drift Radar** checks — **100% locally inside the user's browser** with 0 remote database, zero third-party CDNs, and zero AI guesswork.
+**BriefReady** turns messy, ambiguous client messages (chats, emails, intake notes) into **evidenced draft briefs**, **verbatim exclusion lists**, **prioritized clarification questions**, **merged Pass 2 updates**, **full-state serverless share links**, and **Scope Drift Radar** checks — **100% locally inside the user's browser** (0 remote database, zero third-party CDNs, zero AI guesswork). **Privacy model:** core analysis and storage are local-first; with the optional AI feature disabled, the app makes **no third-party AI requests**; when the optional AI is enabled *and* you grant consent, a limited allowlisted excerpt (title, requirement values, questions, deliverables — never the full message) is sent via `/api/suggest` to the external AI provider.
 
 ---
 
@@ -14,9 +14,9 @@
 
 | Resource | Live URL | Status |
 |---|---|---|
-| **Production Web App** | [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) | Static SPA · Strict CSP · `0` external requests |
+| **Production Web App** | [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) | Static SPA · Strict CSP · `0` third-party requests (analysis/storage; optional AI sends a limited excerpt only when enabled + consented) |
 | **Read-Only Health API (`GET` / `HEAD`)** | [https://code-crafters-alpha-ruby.vercel.app/api/health](https://code-crafters-alpha-ruby.vercel.app/api/health) | `200 OK` JSON · `no-store` · `POST` → `405` |
-| **PWA Manifest** | [https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest](https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v7`) |
+| **PWA Manifest** | [https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest](https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v11`) |
 
 **Try it in 30 seconds:**
 1. Open **[code-crafters-alpha-ruby.vercel.app](https://code-crafters-alpha-ruby.vercel.app/)** → note the **`DEMO ONLY — no real accounts`** badge and tap any team role (`Smeet Jariwala` selected by default) → click **`Sign in & open dashboard →`**.
@@ -25,6 +25,17 @@
 4. Open **Reply** tab → choose the full sample reply → click **Merge** to see the score jump (`2/9 → 7/9` or `8/9`).
 5. Click **`Copy share link`** and open the `#br1....` URL in an **Incognito window** → verify it re-merges locally with the upgraded score and **`incl. client answers (merged)`** chip (zero backend storage!).
 6. Open **Settings** → try **Dark** espresso theme & **Ambient background** (`Everywhere` / `Sign-in` / `Off`).
+
+
+## What's new in Round 3 (v1.3.0)
+
+**The three committed improvements (judged under "three improvements delivered"):**
+
+1. **I-1 — Annotated Request View.** The original request is rendered with inline annotations from exact UTF-16 spans: green = Confirmed with the exact source quote; amber wavy = vague wording with a keyboard/hover popover explaining why and the resolving question; red dotted = missing-decision marker.
+2. **I-2 — Two-pass Q&A + Readiness Gauge.** Paste the client's written reply → a conservative merge updates Missing→Confirmed **only** with a clear, quoted answer; conflicts are preserved side-by-side; readiness is shown as **x/9**, animated on real changes and computed from actual requirement states; immutable snapshots keep history.
+3. **I-3 — Scope Drift Radar.** Mark an agreed brief as the **baseline**, paste a newer message, and changes are classified **Added / Changed / Conflict / Already agreed / Needs review** — each with both quotes. The human decides; the baseline is never silently modified.
+
+**Also shipped (additional capabilities — not the three named improvements):** encrypted share links (AES-256-GCM), consent-gated AI suggestions with offline fallback, and a revision timeline. See `CHANGELOG.md` and `docs/THREE-IMPROVEMENTS.md`.
 
 ---
 
@@ -40,7 +51,7 @@
 8. [9 Brief Readiness Dimensions](#9-brief-readiness-dimensions)
 9. [Demo Accounts & Team](#demo-accounts--team)
 10. [Application Routes](#application-routes)
-11. [API Reference (`/api/health`)](#api-reference-apihealth)
+11. [API Reference (`/api/health` & `/api/suggest`)](#api-reference-apihealth-apisuggest)
 12. [Security, Privacy & CSP](#security-privacy--csp)
 13. [Project Structure](#project-structure)
 14. [Getting Started & Running Tests](#getting-started--running-tests)
@@ -68,12 +79,12 @@ BriefReady enforces three strict rules:
 | **Pass 2 Reply Merge** | Paste one or more client replies (`Reply 1…N`) and re-run merge without silently overwriting conflicts; resolve timeline/budget/scope conflicts explicitly. |
 | **Explicitly NOT Included** | Dedicated `#sec-not-included` brief section (with matching outline counter entry & dashed crimson cards in Light/Dark modes) listing negated items with verbatim quotes. |
 | **Prioritized Questions** | Generates copy-ready client clarification messages grouped by priority (`P1` blocks scope/schedule → `P2` aligns effort/assets → `P3` style/platform/sign-off). |
-| **Full-State Share Links (`js/share.js`)** | Encodes compressed full brief state (`request` up to `50,000` chars, `replies`, `edits`, `exclusions`, optional `resolutions`) directly into `#br1.<payload>` URL fragments (max `8,000` URL chars). Read-only recipients re-run merge locally via `Share.hydratePayload()` and see upgraded scores (`Ready 7/9 (was 2/9)`) plus the **`incl. client answers (merged)`** chip. |
+| **Full-State Share Links (`js/share.js` + `js/crypto.js`)** | Encodes compressed full brief state (`request` up to `50,000` chars, `replies`, `edits`, `exclusions`, optional `resolutions`) directly into `#br1.<payload>` URL fragments **client-side** (max `8,000` URL chars) — the link is never stored by any server. Read-only recipients re-run merge locally via `Share.hydratePayload()` and see upgraded scores (`Ready 7/9 (was 2/9)`) plus the **`incl. client answers (merged)`** chip. |
 | **Scope Drift Radar** | Compares any new mid-project client message against a locked **Agreed Baseline** to spot added features, timeline compression, or budget/platform shifts. |
 | **Exports & Print PDF (`js/export.js`)** | Clean plain-text, Markdown (`## Explicit exclusions`), JSON local backup/restore, and dedicated A4 print layout (`css/print.css`). |
 | **Editorial Stationery UI + Ambient Video** | Self-hosted **Bodoni Moda**, **Gelasio**, and **Raleway** variable `.woff2` fonts (SIL OFL 1.1), Light parchment & Dark espresso themes, WCAG-friendly contrast, `prefers-reduced-motion` support, and a seamless sunlit olive-branch ambient video backdrop (`Everywhere` default, configurable to `Sign-in` or `Off` in Settings). |
-| **Offline-Ready PWA (`sw.js`)** | Versioned app-shell cache (`briefready-shell-v7`) precaching HTML, CSS, JS, and all 5 `.woff2` fonts; bypasses HTTP `206 Partial Content` `<video>` range requests safely. |
-| **Zero External Requests** | Strict `vercel.json` CSP (`font-src 'self'`, `media-src 'self'`, `connect-src 'self'`). Verified `0` third-party network calls. |
+| **Offline-Ready PWA (`sw.js`)** | Versioned app-shell cache (`briefready-shell-v11`) precaching HTML, CSS, JS, and all 5 `.woff2` fonts; bypasses HTTP `206 Partial Content` `<video>` range requests safely. |
+| **Local-first, no third-party calls (AI off)** | Strict `vercel.json` CSP (`font-src 'self'`, `media-src 'self'`, `connect-src 'self'`). With optional AI disabled, `0` third-party network calls; with it enabled + consented, only `/api/suggest` contacts the AI provider. |
 | **Demo-Only Role Sign-In** | Clearly badged **`DEMO ONLY — no real accounts`** with `"Demo account directory"` and `"Demo credentials stay on this device."` copy. |
 
 ---
@@ -82,7 +93,7 @@ BriefReady enforces three strict rules:
 
 ```mermaid
 flowchart LR
-    subgraph Browser["User Browser (100% Client-Side, 0 External Requests)"]
+    subgraph Browser["User Browser (Local-First; 0 External Requests for Analysis & Storage)"]
         UI["UI Shell & Hash Router<br/>index.html · js/app.js · js/icons.js"]
         CSS["Editorial Stationery Styles<br/>css/styles.css · css/print.css · css/fonts.css"]
         FONTS["Self-Hosted OFL Fonts<br/>5 x fonts/*.woff2 (223 KB)"]
@@ -92,19 +103,25 @@ flowchart LR
             DATA["js/data.js<br/>Demo Accounts & Seeds"]
             ENG["js/analyzer.js<br/>Pass 1/2 Engine & Radar"]
             EXP["js/export.js<br/>Text / Markdown / Print"]
-            SHR["js/share.js<br/>#br1. Codec & Hydrator"]
+            SHR["js/share.js + js/crypto.js<br/>#br1. Codec & #br2. Encryption"]
             STG["js/storage.js<br/>v1 Persistence Adapter"]
         end
 
-        SW["Service Worker<br/>sw.js (briefready-shell-v7)<br/>Range-Safe Video Bypass"]
+        SW["Service Worker<br/>sw.js (briefready-shell-v11)<br/>Range-Safe Video Bypass"]
         LS[("Browser localStorage<br/>briefready:v1:*<br/>(+ In-Memory Fallback)")]
         URLFRAG["URL Fragment<br/>#br1.{base64url}<br/>(Never Sent to Server)"]
     end
 
     subgraph Edge["Vercel Edge / Hosting (Stateless, Zero Storage)"]
         STATIC["Static File Hosting<br/>Strict CSP & Immutable Asset Headers"]
-        HEALTH["api/health.js<br/>GET / HEAD -> 200 JSON<br/>Other Methods -> 405"]
+        HEALTH["api/health.js<br/>GET/HEAD 200 · else 405"]
+        SUGGEST["api/suggest.js (optional)<br/>consent-gated AI proxy · off by default"]
     end
+
+    subgraph External["External AI Provider (OPTIONAL — only after user consent)"]
+        AIPROV["Google AI / Anthropic / OpenAI<br/>receives limited excerpt only"]
+    end
+    SUGGEST -. "limited context (title, requirement values, questions, deliverables)" .-> AIPROV
 
     STATIC -- "HTTPS initial load" --> SW
     SW <--> UI
@@ -223,7 +240,7 @@ Share links **never** transmit client briefs to any backend server. Browsers omi
 ```mermaid
 sequenceDiagram
     actor Sender as Sender (Team Member)
-    participant SApp as Sender Browser<br/>(js/app.js + js/share.js)
+    participant SApp as Sender Browser<br/>(js/app.js + js/share.js + js/crypto.js + js/ai.js)
     participant ShareUrl as Share URL<br/>code-crafters-alpha-ruby.vercel.app/#br1.{data}
     participant RApp as Recipient Browser<br/>(Incognito / Zero localStorage)
     actor Client as Recipient (Client / Judge)
@@ -522,10 +539,18 @@ BriefReady uses client-side hash routing so every route works on static hosting,
 
 ---
 
-## API Reference (`/api/health`)
+## API Reference (`/api/health`, `/api/suggest`)
 
-BriefReady ships a single, **stateless, read-only** Vercel Node.js serverless function (`api/health.js`) strictly for deployment health checks — zero database, zero cookies, zero user data.
+BriefReady ships two **stateless** Vercel serverless functions: `api/health.js` (read-only deployment health) and `api/suggest.js` (optional, consent-gated AI-suggestion proxy — **off by default**, requires `AI_SUGGEST_ENABLED` + a provider key). Neither stores user data — zero database, zero cookies.
 
+
+### `/api/suggest` (optional AI-suggestion proxy)
+- **Purpose:** polishes wording for a brief section/question **after explicit user consent**. Off by default.
+- **Method:** `POST` (all other methods → `405`). Requires `AI_SUGGEST_ENABLED=1` **and** a provider key; otherwise `501` and the app uses its deterministic offline fallback.
+- **Body (JSON):** `{ kind, context }` — `kind` allowlisted (overview, audience, look_and_feel, timeline, budget, hosting, approval, question); `context` accepts flat fields, nested `fields` and `deliverables`, all sanitized to a strict allowlist. The **full client message is never sent** — only title / requirement values / questions / deliverables. 32 KB body cap; per-field length caps; upstream timeout.
+- **Security:** keys are server-side only. **Client consent is not authentication** — the public endpoint can be called directly. Until **Vercel Firewall / edge rate limiting** and **provider spending limits** are configured, keep it off (`AI_SUGGEST_ENABLED=0` kill switch). A same-origin Origin check exists as defense-in-depth only; it is **not** a substitute for rate limiting (which is not currently configured).
+- **Response:** `{ ok, mode: 'ai', provider, text }` on success; `{ ok:false, mode:'fallback' }` on error/timeout so the client falls back offline.
+### `/api/health` (read-only)
 - **Live Endpoint:** [https://code-crafters-alpha-ruby.vercel.app/api/health](https://code-crafters-alpha-ruby.vercel.app/api/health)
 - **Allowed Methods:** `GET`, `HEAD`
 - **Cache Header:** `Cache-Control: no-store, max-age=0`
@@ -541,7 +566,7 @@ BriefReady ships a single, **stateless, read-only** Vercel Node.js serverless fu
 {
   "ok": true,
   "service": "briefready",
-  "version": "1.1",
+  "version": "1.3.0",
   "mode": "local-first",
   "storage": "none",
   "persistence": "client-side (browser localStorage only)",
@@ -554,6 +579,17 @@ BriefReady ships a single, **stateless, read-only** Vercel Node.js serverless fu
 - **Disallowed Methods (`POST`, `PUT`, `DELETE`, `PATCH`):** Returns `405 Method Not Allowed` with `Allow: GET, HEAD`.
 
 ---
+
+## Configure the optional AI mode (deployer steps)
+
+The app is fully functional **without** any key (deterministic offline suggestions). To enable real AI suggestions:
+
+1. Get an API key from **Google AI Studio** (https://aistudio.google.com/apikey).
+2. On Vercel → Project → **Settings → Environment Variables** → add:
+   - `GOOGLE_AI_API_KEY` = *your key*  (Production + Preview + Development)
+   - *(optional)* `GEMINI_MODEL` = `gemini-3.5-flash-lite` (default; `gemini-2.0-flash` was retired Jun 2026)
+3. Redeploy. Verify: `curl -X POST https://<project>.vercel.app/api/suggest -H "Content-Type: application/json" -d '{"kind":"overview","context":{"title":"test"}}'` → `{"ok":true,"mode":"ai",...}`.
+4. No key? The same call returns `501` and the app transparently switches to its **offline fallback** mode (banner-labelled). The key lives only in Vercel's server env — never in the browser, never in the repo.
 
 ## Security, Privacy & CSP
 
@@ -582,7 +618,7 @@ Configured directly in `vercel.json`:
 briefready-video/
 ├── index.html                           # Single-page shell with inline favicons & ambient <video>
 ├── manifest.webmanifest                 # PWA manifest metadata
-├── sw.js                                # Service worker (briefready-shell-v7, range-safe video bypass)
+├── sw.js                                # Service worker (briefready-shell-v11, range-safe video bypass)
 ├── vercel.json                          # Strict CSP, immutable font/asset headers, /api no-store
 ├── README.md                            # Project documentation, workflow & ER diagrams
 ├── api/
@@ -649,7 +685,7 @@ node --test tests/briefready.test.js
 6. Pass 2 reply merge, conflicts & immutable snapshots
 7. Storage v1 per-project persistence & recovery
 8. Share URL-fragment codec & exports
-9. Scope Drift Radar, security, PWA, demo accounts, `api/health.js`, self-hosted fonts & performance
+9. Scope Drift Radar, security, PWA, demo accounts, `api/health.js` / `api/suggest.js`, self-hosted fonts & performance
 
 ### 3. Syntax Check All JS Files
 
@@ -667,7 +703,7 @@ To deploy or update your own instance:
 1. Push the `briefready-video/` directory to your GitHub repository (or run `npx vercel --prod` directly inside `briefready-video/`).
 2. **Framework Preset:** `Other` (no build command needed; output directory is `.`).
 3. Verify after deploy:
-   - Open [`/`](https://code-crafters-alpha-ruby.vercel.app/) → confirm `DEMO ONLY — no real accounts` badge, all 5 team demo names (`Smeet Jariwala`, `Prince Rana`, `Shivansh Gupta`, `Omkar Solat`, `Prafull Mayank Singh`), self-hosted fonts, ambient `.webm`/`.mp4` (`206 Partial Content`), and `0` third-party calls in DevTools Network tab.
+   - Open [`/`](https://code-crafters-alpha-ruby.vercel.app/) → confirm `DEMO ONLY — no real accounts` badge, all 5 team demo names (`Smeet Jariwala`, `Prince Rana`, `Shivansh Gupta`, `Omkar Solat`, `Prafull Mayank Singh`), self-hosted fonts, ambient `.webm`/`.mp4` (`206 Partial Content`), and `0` third-party calls in DevTools Network tab (with optional AI suggestions off).
    - Open [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health) → confirm `200 OK` JSON with `"mode": "local-first"`, `"storage": "none"`, and `Cache-Control: no-store, max-age=0`.
    - Test a merged brief share link (`#br1....`) in an **Incognito** window → confirm upgraded score and **`incl. client answers (merged)`** chip render locally.
 

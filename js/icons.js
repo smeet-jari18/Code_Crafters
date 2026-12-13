@@ -62,6 +62,7 @@
     palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a2.3 2.3 0 0 0 1.6-3.9 2.2 2.2 0 0 1 1.5-3.8H18a3 3 0 0 0 3-3A7.3 7.3 0 0 0 12 3Z"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="9.5" r="1" fill="currentColor" stroke="none"/><circle cx="8.2" cy="14.5" r="1" fill="currentColor" stroke="none"/>',
     balance: '<path d="M12 4v16M7 20h10M5 8h14"/><path d="m5 8-2.5 5.2a2.6 2.6 0 0 0 5 0L5 8ZM19 8l-2.5 5.2a2.6 2.6 0 0 0 5 0L19 8Z"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    auto_awesome: '<path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3z M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14z M5 15l.9 2.1L8 18l-2.1.9L5 21l-.9-2.1L2 18l2.1-.9L5 15z"/>',
     logout: '<path d="M10 19H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/><path d="M15 16l4-4-4-4M19 12H9"/>',
     download: '<path d="M12 4.5V15M8 11.2 12 15.2l4-4"/><path d="M5 17v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2"/>',
     user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5a7 7 0 0 1 14 0"/>',

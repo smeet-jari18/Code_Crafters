@@ -7,7 +7,7 @@
 'use strict';
 
 var CACHE_PREFIX = 'briefready-shell-';
-var CACHE_NAME = CACHE_PREFIX + 'v6';
+var CACHE_NAME = CACHE_PREFIX + 'v11';
 
 var APP_SHELL_ASSETS = [
   './',
@@ -24,6 +24,8 @@ var APP_SHELL_ASSETS = [
   './js/data.js',
   './js/analyzer.js',
   './js/storage.js',
+  './js/crypto.js',
+  './js/ai.js',
   './js/share.js',
   './js/export.js',
   './js/app.js',

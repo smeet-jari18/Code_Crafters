@@ -111,6 +111,14 @@
     questionsExpanded: false,
     addingCustomQuestion: false,
 
+    sharePassphrase: null,
+    sharedHash: null,
+    exportShareEncrypt: false,
+    exportSharePassphrase: '',
+    aiSuggestion: null,
+    questionRewrites: [],
+    pendingAiSuggestEl: null,
+
     // Brief tab
     editingPillKey: null,
     activeOutline: 'sec-overview',
@@ -592,7 +600,7 @@
 
   function parseRoute() {
     var hash = global.location.hash || '';
-    if (hash.indexOf(Share.PREFIX) === 0) {
+    if (hash.indexOf(Share.PREFIX) === 0 || (Share.PREFIX2 && hash.indexOf(Share.PREFIX2) === 0)) {
       return { name: 'shared-fragment', hash: hash };
     }
     var cleaned = hash.replace(/^#\/?/, '').split('?')[0];
@@ -612,7 +620,7 @@
     if (parts[0] === 'shared' && parts[1]) return { name: 'shared-project', id: decodeURIComponent(parts[1]) };
     if (parts[0] === 'project' && parts[1]) {
       var tab = parts[2] || 'request';
-      if (['request', 'findings', 'questions', 'brief', 'checklist', 'reply', 'merged'].indexOf(tab) !== -1) {
+      if (['request', 'findings', 'questions', 'brief', 'checklist', 'reply', 'merged', 'timeline'].indexOf(tab) !== -1) {
         return { name: 'project', id: decodeURIComponent(parts[1]), tab: tab };
       }
     }
@@ -763,7 +771,8 @@
             '<a href="#/signin" class="wordmark" style="padding-left:0;">BriefReady</a>' +
           '</header>' +
           '<div class="signin-left-body">' +
-            '<h1 class="t-display-xl signin-headline">Every confirmed detail comes with the client\'s exact words.</h1>' +
+            '<h1 class="t-display-xl signin-headline">Turn vague client messages into evidence-backed briefs — before misunderstandings become scope disputes.</h1>' +
+            '<p class="signin-subpromise">Every confirmed detail comes with the client\'s exact words. Ambiguity is flagged, not guessed. Missing information becomes an actionable question.</p>' +
             '<article class="signin-excerpt" aria-label="Sample brief excerpt">' +
               '<div class="rubber-stamp" aria-hidden="true">DRAFT</div>' +
               '<div class="signin-excerpt-kicker">Brief excerpt · Q3 brand refresh</div>' +
@@ -1106,7 +1115,8 @@
       { key: 'request', label: 'Request', href: '#/project/' + encodeURIComponent(project.id) + '/request' },
       { key: 'findings', label: 'Findings', href: '#/project/' + encodeURIComponent(project.id) + '/findings' },
       { key: 'questions', label: 'Questions', href: '#/project/' + encodeURIComponent(project.id) + '/questions' },
-      { key: 'brief', label: 'Brief', href: '#/project/' + encodeURIComponent(project.id) + '/brief' }
+      { key: 'brief', label: 'Brief', href: '#/project/' + encodeURIComponent(project.id) + '/brief' },
+      { key: 'timeline', label: 'Timeline', href: '#/project/' + encodeURIComponent(project.id) + '/timeline' }
     ];
 
     var currentTabKey = activeTab === 'checklist' ? 'brief' : activeTab;
@@ -1562,6 +1572,9 @@
                 '<button type="button" class="t-label-md text-muted" data-action="copy-single-q" data-q-id="' + esc(q.id) + '" style="display:inline-flex;align-items:center;gap:4px;" title="Copy this question">' +
                   icon('content_copy', 'icon--xs') + '<span>Copy</span>' +
                 '</button>' +
+                '<button type="button" class="t-label-md text-muted" data-action="ai-suggest" data-kind="question" data-q-id="' + esc(q.id) + '" style="display:inline-flex;align-items:center;gap:4px;" title="Suggest a reworded question">' +
+                  icon('auto_awesome', 'icon--xs') + '<span>Rewrite</span>' +
+                '</button>' +
                 (q.isCustom ? '<button type="button" class="t-label-md text-missing" data-action="delete-custom-q" data-q-id="' + esc(q.id) + '">Remove</button>' : '') +
                 '<label class="custom-check">' +
                   '<input type="checkbox" data-action="toggle-q-include" data-q-id="' + esc(q.id) + '"' + (q.included ? ' checked' : '') + ' />' +
@@ -1572,6 +1585,21 @@
           '</div>' +
         '</article>';
       }).join('');
+
+    var rewritesHtml = state.questionRewrites.length
+      ? '<div class="card" style="margin-bottom:16px;">' +
+          '<div class="row-gap-sm" style="justify-content:space-between;">' +
+            '<div class="t-label-md">Reworded questions (AI-assisted, review before sending)</div>' +
+            '<button type="button" class="btn btn--ghost btn--xs" data-action="clear-rewrites">Clear</button>' +
+          '</div>' +
+          state.questionRewrites.map(function (r, i) {
+            return '<div class="suggestion-card" style="margin:8px 0;">' +
+              '<div class="t-body-md">' + (i + 1) + '. ' + esc(r.text) + '</div>' +
+              '<button type="button" class="btn btn--secondary btn--xs" style="margin-top:6px;" data-action="copy-rewrite" data-rewrite-text="' + escapeAttr(r.text) + '">Copy</button>' +
+            '</div>';
+          }).join('') +
+        '</div>'
+      : '';
 
     var customFormHtml = state.addingCustomQuestion
       ? '<form id="custom-question-form" class="card" style="padding:18px 22px;margin-bottom:16px;">' +
@@ -1611,6 +1639,7 @@
 
       '<div class="grid-8-4">' +
         '<div>' +
+          rewritesHtml +
           customFormHtml +
           '<div class="questions-stack">' + cardsHtml + '</div>' +
           (hiddenCount > 0
@@ -1678,7 +1707,8 @@
         '<button type="button" class="editable-pill editable-pill--edited" data-action="edit-pill" data-field="' + esc(fieldKey) + '">' +
           '<span>' + esc(manualVal) + '</span>' + icon('edit', 'icon--xs') +
         '</button>' +
-        '<span class="user-edited-tag" title="Manually edited in draft; does not alter client-confirmed evidence">User-edited</span>' +
+        '<span class="user-edited-tag" title="Manually edited in draft; does not alter client-confirmed evidence">' + ((manualVal && manualVal.indexOf('(AI-assisted)') !== -1) ? 'User-edited · AI-assisted' : 'User-edited') + '</span>' +
+        '<button type="button" class="btn btn--ghost btn--xs ai-suggest-btn" data-action="ai-suggest" data-kind="' + esc(fieldKey) + '" data-field="' + esc(fieldKey) + '" data-project-id="' + esc(project.id) + '">' + icon('auto_awesome', 'icon--xs') + '<span>Suggest wording</span></button>' +
       '</div>';
     }
 
@@ -1708,6 +1738,7 @@
       '<button type="button" class="editable-pill" data-action="edit-pill" data-field="' + esc(fieldKey) + '">' +
         '<span>' + esc(pillText) + '</span>' + icon('edit', 'icon--xs') +
       '</button>' +
+      '<button type="button" class="btn btn--ghost btn--xs ai-suggest-btn" data-action="ai-suggest" data-kind="' + esc(fieldKey) + '" data-field="' + esc(fieldKey) + '" data-project-id="' + esc(project.id) + '">' + icon('auto_awesome', 'icon--xs') + '<span>Suggest wording</span></button>' +
     '</div>';
   }
 
@@ -2129,6 +2160,19 @@
         '</div>' +
       '</header>' +
 
+      '<section class="score-explain" aria-label="What the readiness change means">' +
+        '<h2 class="score-explain__title">What the readiness score means</h2>' +
+        '<div class="score-explain__grid">' +
+          '<div class="score-explain__row"><span class="score-explain__k score-explain__k--up">Improved</span>' +
+            '<span>' + snap.upgrades.length + ' detail' + (snap.upgrades.length === 1 ? '' : 's') + ' now confirmed with client-written evidence.</span></div>' +
+          '<div class="score-explain__row"><span class="score-explain__k score-explain__k--warn">Unresolved</span>' +
+            '<span>' + snap.conflicts.length + ' conflict' + (snap.conflicts.length === 1 ? '' : 's') + ' still need' + (snap.conflicts.length === 1 ? 's' : '') + ' your decision.</span></div>' +
+          '<div class="score-explain__row"><span class="score-explain__k score-explain__k--miss">Still open</span>' +
+            '<span>' + snap.missingFindings.length + ' essential detail' + (snap.missingFindings.length === 1 ? '' : 's') + ' remain “To be confirmed”.</span></div>' +
+        '</div>' +
+        '<p class="score-explain__note">Readiness moved ' + beforeScore + '/9 → ' + snap.score + '/9. This dial counts essential brief items confirmed from written client evidence — it is a brief-readiness indicator, not a guarantee that the project will succeed.</p>' +
+      '</section>' +
+
       '<section class="merge-section" style="margin-top:16px;" aria-label="Newly confirmed items">' +
         '<h2 class="t-headline-sm">Now confirmed</h2>' +
         upgradesHtml +
@@ -2239,6 +2283,134 @@
   }
 
   /* ---------- Screen 14: Radar Setup ---------- */
+
+  function renderTimelineTab(project, snap) {
+    var versions = Storage.normalizeVersions(project);
+    var chrome = renderProjectChrome(project, snap, 'timeline');
+
+    // --- trend: readiness score sparkline + version-labelled budget/deadline ---
+    function sparkline(vals, w, h) {
+      var pts = [];
+      for (var i = 0; i < vals.length; i++) {
+        if (typeof vals[i] === 'number') pts.push({ i: i, v: vals[i] });
+      }
+      if (pts.length < 2) return '';
+      var n = vals.length;
+      var coords = pts.map(function (pt) {
+        var x = (n === 1 ? w / 2 : (pt.i / (n - 1)) * (w - 8) + 4);
+        var y = h - 6 - (pt.v / 9) * (h - 12);
+        return [x, y];
+      });
+      var path = coords.map(function (c, i) { return (i ? 'L' : 'M') + c[0].toFixed(1) + ' ' + c[1].toFixed(1); }).join(' ');
+      var dots = coords.map(function (c) {
+        return '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="3.2" fill="var(--terracotta)" />';
+      }).join('');
+      return '<svg class="timeline-spark" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="Readiness score trend across versions">' +
+        '<line x1="4" y1="' + (h - 6) + '" x2="' + (w - 4) + '" y2="' + (h - 6) + '" stroke="var(--outline-rule)" stroke-width="1" />' +
+        '<line x1="4" y1="6" x2="' + (w - 4) + '" y2="6" stroke="var(--outline-rule)" stroke-width="1" stroke-dasharray="3 3" />' +
+        '<path d="' + path + '" fill="none" stroke="var(--terracotta)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />' + dots + '</svg>';
+    }
+
+    var scores = versions.map(function (v) { return v.score; });
+    var scoreSummary = versions.map(function (v) { return v.label + ' ' + (v.score == null ? '–' : v.score + '/9'); }).join('  →  ');
+    var budgetSummary = versions.map(function (v) { return v.label + ': ' + (v.budget ? v.budget : '—'); }).join('  ·  ');
+    var deadlineSummary = versions.map(function (v) { return v.label + ': ' + (v.deadline ? v.deadline : '—'); }).join('  ·  ');
+    var driftTotal = versions.reduce(function (n, v) { return n + (v.drift ? v.drift.length : 0); }, 0);
+    var hasClientReplies = versions.some(function (v) { return v.source === 'client_reply'; });
+
+    var trendHtml = '<section class="timeline-trend" aria-label="Revision trend">' +
+      '<div class="timeline-trend__head">' +
+        '<h3 class="timeline-trend__title">Trend across versions</h3>' +
+        '<span class="timeline-trend__hint">' + versions.length + ' revision(s)' + (driftTotal ? ' · ' + driftTotal + ' change record(s)' : '') + '</span>' +
+      '</div>' +
+      '<div class="timeline-trend__body">' +
+        '<div class="timeline-trend__spark">' + sparkline(scores, 240, 58) + '</div>' +
+        '<dl class="timeline-trend__facts">' +
+          '<div><dt>Readiness</dt><dd>' + esc(scoreSummary) + '</dd></div>' +
+          '<div><dt>Budget</dt><dd>' + esc(budgetSummary) + '</dd></div>' +
+          '<div><dt>Deadline</dt><dd>' + esc(deadlineSummary) + '</dd></div>' +
+        '</dl>' +
+      '</div>' +
+    '</section>';
+
+    // --- version cards ---
+    function driftList(v) {
+      if (!v.drift || !v.drift.length) {
+        return '<p class="timeline-card__empty">No requirement changes detected against the previous version.</p>';
+      }
+      return v.drift.map(function (d) {
+        var cls = d.status === 'Conflicting' ? 'is-conflicting'
+          : d.status === 'Already agreed' ? 'is-agreed'
+          : d.status === 'Added' ? 'is-added'
+          : d.status === 'Changed' ? 'is-changed' : 'is-review';
+        return '<li class="drift-item ' + cls + '">' +
+          '<div class="drift-item__head">' +
+            '<span class="drift-item__status">' + esc(d.status) + '</span>' +
+            '<span class="drift-item__topic">' + esc(d.topic) + '</span>' +
+          '</div>' +
+          (d.note ? '<p class="drift-item__note">' + esc(d.note) + '</p>' : '') +
+          (d.baseQuote ? '<blockquote class="drift-item__quote">was: “' + esc(d.baseQuote) + '”</blockquote>'
+            : (d.baseValue ? '<p class="drift-item__value">was: ' + esc(d.baseValue) + '</p>' : '')) +
+          (d.newQuote ? '<blockquote class="drift-item__quote">now: “' + esc(d.newQuote) + '”</blockquote>' : '') +
+        '</li>';
+      }).join('');
+    }
+
+    var versionHtml = versions.map(function (v, i) {
+      var isLatest = (i === versions.length - 1) && v.source === 'client_reply';
+      var srcLabel = v.source === 'request' ? 'Original request' : 'Client reply';
+      var msg = v.requestText || '';
+      var preview = msg.length > 260 ? msg.slice(0, 260) + '…' : msg;
+      var statusChips =
+        (v.score != null ? '<span class="chip chip--confirmed">Ready ' + v.score + '/9</span>' : '') +
+        (v.drift && v.drift.length ? '<span class="chip chip--soft">' + v.drift.length + ' change' + (v.drift.length === 1 ? '' : 's') + '</span>' : '');
+
+      return '<article class="timeline-card' + (isLatest ? ' timeline-card--latest' : '') + (v.source === 'request' ? ' timeline-card--origin' : '') + '">' +
+        '<div class="timeline-card__rail" aria-hidden="true"><span class="timeline-card__marker"></span></div>' +
+        '<div class="timeline-card__body">' +
+          '<header class="timeline-card__header">' +
+            '<div class="timeline-card__meta">' +
+              '<span class="timeline-card__label">' + esc(v.label) + '</span>' +
+              '<span class="timeline-card__source">' + esc(srcLabel) + '</span>' +
+              '<span class="timeline-card__time">' + new Date(v.ts).toLocaleString() + '</span>' +
+            '</div>' +
+            '<div class="timeline-card__status">' + statusChips + '</div>' +
+          '</header>' +
+          '<div class="timeline-card__message">' +
+            '<p class="timeline-card__msg-text">' + esc(preview) + '</p>' +
+            (msg.length > 260
+              ? '<details class="timeline-card__more"><summary>Read full message</summary><p class="timeline-card__msg-full">' + esc(msg) + '</p></details>'
+              : '') +
+          '</div>' +
+          '<div class="timeline-card__drift">' +
+            '<h4 class="timeline-card__drift-title">' + (v.source === 'request' ? 'Baseline detail' : 'Changes vs previous version') + '</h4>' +
+            '<ul class="drift-list">' + driftList(v) + '</ul>' +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+
+    var emptyState = hasClientReplies ? '' :
+      '<div class="timeline-empty">' +
+        '<div class="timeline-empty__icon" aria-hidden="true">↺</div>' +
+        '<h3 class="timeline-empty__title">No client replies merged yet</h3>' +
+        '<p class="timeline-empty__text">Confirmed client replies are added here automatically as the next revision. Merge a reply and it will appear as the next version — with exactly what changed, quoted.</p>' +
+        '<a class="btn btn--primary btn--sm" href="#/project/' + encodeURIComponent(project.id) + '/reply">Go to Reply tab</a>' +
+      '</div>';
+
+    var body = chrome +
+      '<div class="timeline-page">' +
+        '<div class="timeline-page__head">' +
+          '<h2 class="timeline-page__title">Revision timeline</h2>' +
+          '<p class="timeline-page__sub">Every confirmed client reply becomes a version. See exactly when scope, budget or deadlines moved — each change quoted from the message it came from.</p>' +
+        '</div>' +
+        trendHtml +
+        emptyState +
+        '<div class="timeline-list">' + versionHtml + '</div>' +
+      '</div>';
+
+    return renderAppShell(null, project.id, body);
+  }
 
   function renderRadar() {
     var projects = state.projects;
@@ -2463,7 +2635,28 @@
 
   /* ---------- Screen 16: Public Shared View (Read-Only Snapshot) ---------- */
 
-  function renderSharedView(payload, shareUrl, errorMsg) {
+  function renderUnlockView(message) {
+    return '' +
+      '<header class="shared-topbar"><div class="shared-topbar-inner">' +
+        '<div class="shared-topbar-left">' +
+          '<a href="#/new" class="wordmark" style="padding-left:0;">BriefReady</a>' +
+          '<span class="chip chip--neutral">' + icon('lock', 'icon--xs') + '<span>Encrypted link</span></span>' +
+        '</div>' +
+      '</div></header>' +
+      '<main id="main-content" class="shared-main" tabindex="-1">' +
+        '<section class="card unlock-card" style="max-width:520px;margin:60px auto;padding:28px 30px;">' +
+          '<h1 class="t-headline-lg" style="margin-bottom:8px;">Passphrase required</h1>' +
+          '<p class="t-body-md text-muted" style="margin-bottom:18px;">' + esc(message) + ' The passphrase stays with the link — it was never sent to any server.</p>' +
+          '<form id="unlock-form" class="stack-sm">' +
+            '<input type="text" id="unlock-passphrase-input" class="field-input" placeholder="Enter passphrase" autocomplete="off" />' +
+            '<button type="button" class="btn btn--primary" data-action="unlock-share">Open brief</button>' +
+          '</form>' +
+          '<p class="t-label-sm text-muted" style="margin-top:14px;">Wrong passphrase? Ask the sender to re-share — or request a plain (unencrypted) link.</p>' +
+        '</section>' +
+      '</main>';
+  }
+
+  function renderSharedView(payload, shareUrl, errorMsg, isEncrypted) {
     if (errorMsg || !payload) {
       return '' +
         '<header class="shared-topbar">' +
@@ -2753,10 +2946,20 @@
               '</div>';
             })() +
             '<div class="settings-row" style="display:block;">' +
-              '<p class="t-body-md">Your requests stay on this device.</p>' +
-              '<p class="t-body-md text-muted" style="margin-top:4px;">Share links contain the edited brief directly in the URL fragment (unencrypted). Anyone with the link can read it, and links cannot be revoked remotely.</p>' +
-              '<p class="t-body-sm text-muted" style="margin-top:6px;">Core analysis, saving, and self-hosted editorial fonts (Bodoni Moda, Gelasio, Raleway) make <strong>0 external requests</strong> — no third-party CDNs or remote databases.</p>' +
+              '<p class="t-body-md">Your requests are analysed and stored on this device. Optional AI wording suggestions (off by default) may send a small project excerpt to an external AI provider — only after you allow it.</p>' +
+              '<p class="t-body-md text-muted" style="margin-top:4px;">Share links encode the edited brief directly in the URL fragment — optionally encrypted with an AES-256-GCM passphrase whose key never leaves the link. Anyone holding the full link (and passphrase, if set) can read it; links cannot be revoked remotely.</p>' +
+              '<p class="t-body-sm text-muted" style="margin-top:6px;">Core analysis, saving and self-hosted editorial fonts make <strong>no third-party requests</strong>. The only optional outbound path is the consent-gated AI suggestion proxy; with it off, the app makes zero external requests.</p>' +
               '<p class="t-body-sm text-muted" style="margin-top:8px;">Storage status: <strong>' + (Storage.isAvailable() ? 'Active (v' + Storage.SCHEMA_VERSION + ' per-project localStorage · ' + state.projects.length + ' saved)' : 'Memory only (localStorage unavailable)') + '</strong></p>' +
+            '</div>' +
+            '<div class="settings-row" style="display:block;">' +
+              '<div class="t-label-lg">AI suggestions (optional) — your choice</div>' +
+              '<p class="t-body-sm text-muted" style="margin-top:2px;">Current status: <strong>' +
+                (NS.AI.getConsent() === 'granted' ? 'Enabled' : (NS.AI.getConsent() === 'declined' ? 'Disabled (offline-only)' : 'Not decided')) +
+              '</strong>. When enabled, a small excerpt (project title, requirement values, questions, deliverables — <strong>never</strong> the full client message or replies) is sent to an external AI provider via <code>/api/suggest</code> to polish wording. Deterministic suggestions work without it. Revoking stops all future AI requests immediately.</p>' +
+              '<div class="row-gap-sm" style="margin-top:8px;">' +
+                '<button type="button" class="btn btn--primary btn--sm" data-action="ai-consent-allow"' + (NS.AI.getConsent() === 'granted' ? ' disabled' : '') + '>Allow AI suggestions</button>' +
+                '<button type="button" class="btn btn--secondary btn--sm" data-action="ai-consent-revoke"' + (NS.AI.getConsent() !== 'granted' ? ' disabled' : '') + '>Revoke (offline-only)</button>' +
+              '</div>' +
             '</div>' +
             '<div class="settings-row">' +
               '<div>' +
@@ -2803,7 +3006,7 @@
               '<button type="button" class="t-label-lg text-primary" style="display:inline-flex;align-items:center;gap:6px;" data-action="open-how-it-decides">' +
                 '<span>How BriefReady decides</span>' + icon('arrow_outward', 'icon--sm') +
               '</button>' +
-              '<span class="t-body-sm text-muted">Version 1.1 · Engine ' + esc(Analyzer.ENGINE_VERSION) + '</span>' +
+              '<span class="t-body-sm text-muted">Version 1.3.0 · Engine ' + esc(Analyzer.ENGINE_VERSION) + '</span>' +
             '</div>' +
             '<div class="settings-row">' +
               '<a href="#/welcome" class="t-label-lg" style="display:inline-flex;align-items:center;gap:6px;">Replay 3-step welcome tour →</a>' +
@@ -3040,7 +3243,7 @@
                 '<div class="inline-alert inline-alert--warning" style="margin-top:0;align-items:flex-start;">' +
                   '<span class="row-gap-sm" style="align-items:flex-start;flex-wrap:nowrap;">' +
                     icon('warning', 'icon--sm') +
-                    '<span>Anyone with this link can read the brief. It includes the client\'s details and cannot be revoked remotely.</span>' +
+                    '<span>Anyone with this link can read the brief. It includes the client\'s details and cannot be revoked remotely. <strong>Tip:</strong> protect it with a passphrase below — the key travels in the link, never on a server.</span>' +
                   '</span>' +
                 '</div>' +
                 '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
@@ -3049,6 +3252,16 @@
                     '<span>I understand</span>' +
                   '</label>' +
                   '<button type="button" id="create-share-btn" class="btn btn--primary btn--sm" data-action="generate-share-link" data-project-id="' + esc(project.id) + '"' + (state.exportShareChecked ? '' : ' disabled') + '>Create link</button>' +
+                '</div>' +
+                '<div class="export-share-nest" style="margin-top:10px;">' +
+                  '<label class="custom-check" style="color:var(--ink);margin-bottom:8px;">' +
+                    '<input type="checkbox" id="share-encrypt-chk"' + (state.exportShareEncrypt ? ' checked' : '') + ' data-action="toggle-share-encrypt" />' +
+                    '<span>Encrypt with a passphrase (AES-256-GCM)</span>' +
+                  '</label>' +
+                  '<div class="row-gap-sm" id="share-passphrase-row"' + (state.exportShareEncrypt ? '' : ' hidden') + '>' +
+                    '<input type="text" id="share-passphrase-input" class="field-input" placeholder="passphrase (min 6 chars)" value="' + escapeAttr(state.exportSharePassphrase || '') + '" style="flex:1;min-width:180px;" autocomplete="off" />' +
+                    '<button type="button" class="btn btn--secondary btn--xs" data-action="generate-passphrase">Generate</button>' +
+                  '</div>' +
                 '</div>' +
                 '<div id="share-link-area">' +
                   (state.exportShareUrl
@@ -3139,7 +3352,7 @@
             '<button type="button" class="btn-icon btn-icon--plain" data-action="close-modal" aria-label="Close">' + icon('close') + '</button>' +
           '</div>' +
           '<div class="stack-md t-body-md">' +
-            '<p>BriefReady runs a <strong>100% local, deterministic rule engine</strong> directly inside your browser with self-hosted OFL typography — zero external requests, zero tracking, and zero AI guesswork.</p>' +
+            '<p>BriefReady runs a <strong>100% local, deterministic rule engine</strong> inside your browser with self-hosted OFL typography — zero tracking and zero AI guesswork. The only optional outbound call is the consent-gated AI suggestion proxy (off by default).</p>' +
             '<hr class="divider" />' +
             '<div>' +
               '<div class="t-label-lg" style="margin-bottom:6px;">Three honest statuses</div>' +
@@ -3471,14 +3684,20 @@
 
     if (route.name === 'shared-fragment') {
       document.title = 'BriefReady — Shared brief';
-      Share.decode(route.hash).then(function (res) {
+      state.sharedHash = route.hash;
+      Share.decodeAny(route.hash, state.sharePassphrase || '').then(function (res) {
         if (res.ok) {
+          state.sharePassphrase = null;
           state.sharedPayload = res.payload;
           state.sharedError = null;
           state.sharedUrl = global.location.href;
-          root.innerHTML = renderSharedView(res.payload, state.sharedUrl, null);
+          root.innerHTML = renderSharedView(res.payload, state.sharedUrl, null, res.encrypted);
+        } else if (res.code === 'NEEDS_PASSPHRASE') {
+          document.title = 'BriefReady — Protected link';
+          root.innerHTML = renderUnlockView(res.error || 'This link is passphrase-protected.');
         } else {
           state.sharedPayload = null;
+          state.sharePassphrase = null;
           state.sharedError = res.error;
           root.innerHTML = renderSharedView(null, '', res.error);
         }
@@ -3612,6 +3831,8 @@
         root.innerHTML = renderReplyScreen(proj, snap);
       } else if (route.tab === 'merged') {
         root.innerHTML = renderMergedScreen(proj, snap);
+      } else if (route.tab === 'timeline') {
+        root.innerHTML = renderTimelineTab(proj, snap);
       }
       bindViewSpecificListeners();
       return;
@@ -3969,6 +4190,155 @@
     openMergePreviewModal(proj, state.pendingMerge);
   }
 
+  /* ---- Timeline revision drift (R3) ----
+     Compares a new client message against the PREVIOUS analysed state (not an
+     approved baseline). A prior state is never labelled "agreed/verified" here;
+     "Already agreed" simply means the requirement is unchanged from before. */
+  function mapDriftStatus(status) {
+    switch (String(status || '').toLowerCase()) {
+      case 'added': return 'Added';
+      case 'changed': return 'Changed';
+      case 'conflicting': case 'conflict': return 'Conflicting';
+      case 'agreed': return 'Already agreed';
+      default: return 'Needs review';
+    }
+  }
+
+  function buildTimelineDrift(beforeSnap, newText) {
+    if (!beforeSnap || typeof newText !== 'string' || !newText.trim()) return [];
+    var res;
+    try {
+      res = Analyzer.compareWithBaseline({ specs: Analyzer.specsFromSnapshot(beforeSnap) }, newText);
+    } catch (e) {
+      return [];
+    }
+    if (!res || res.ok === false || !Array.isArray(res.changes)) return [];
+    return res.changes.map(function (c) {
+      var baseValue = String(c.agreedText || c.baseValue || '');
+      return {
+        topic: String(c.category || c.topic || 'Change').slice(0, 80),
+        status: mapDriftStatus(c.status),
+        note: String(c.note || '').slice(0, 200),
+        baseValue: baseValue.slice(0, 160),
+        baseQuote: String(c.baseQuote || Analyzer.quoteForValue(beforeSnap, baseValue) || '').slice(0, 240),
+        newQuote: String(c.newQuote || '').slice(0, 240)
+      };
+    });
+  }
+
+  /* Append a confirmed client reply as the next timeline version (idempotent). */
+  function recordTimelineVersion(project, pm) {
+    if (!project || !pm) return null;
+    // Backfill v1 (the original request) with genuine pre-merge metadata so the
+    // trend starts from a real score and budget/deadline are version-associated.
+    if (Array.isArray(project.versions)) {
+      for (var i = 0; i < project.versions.length; i++) {
+        var v0 = project.versions[i];
+        if (v0 && v0.source === 'request' && v0.score == null && pm.beforeSnap) {
+          var b0 = (pm.beforeSnap.dimensionResults || []).find(function (d) { return d.key === 'budget'; });
+          var t0 = (pm.beforeSnap.dimensionResults || []).find(function (d) { return d.key === 'timeline'; });
+          v0.score = typeof pm.beforeSnap.score === 'number' ? pm.beforeSnap.score : null;
+          if (!v0.budget && b0) v0.budget = b0.primaryLabel || '';
+          if (!v0.deadline && t0) v0.deadline = t0.primaryLabel || '';
+        }
+      }
+    }
+    var budgetDim = (pm.afterSnap.dimensionResults || []).find(function (d) { return d.key === 'budget'; });
+    var timelineDim = (pm.afterSnap.dimensionResults || []).find(function (d) { return d.key === 'timeline'; });
+    var res = Storage.addVersion(project, {
+      requestText: pm.raw,
+      source: 'client_reply',
+      replyId: pm.replyId,
+      ts: Date.now(),
+      score: pm.afterSnap.score,
+      budget: budgetDim ? (budgetDim.primaryLabel || '') : '',
+      deadline: timelineDim ? (timelineDim.primaryLabel || '') : '',
+      drift: buildTimelineDrift(pm.beforeSnap, pm.raw)
+    });
+    return res && res.ok ? res : null;
+  }
+
+  /* ---- AI suggestion request (renders a labelled, user-approved card) ---- */
+  function requestAiSuggestion(btn) {
+    if (!btn) return;
+    var aiKind = btn.getAttribute('data-kind') || 'overview';
+    var aiField = btn.getAttribute('data-field');
+    var aiQid = btn.getAttribute('data-q-id');
+    var aiProj = getProject(btn.getAttribute('data-project-id'));
+    var aiSnap = aiProj ? getSnapshot(aiProj) : null;
+    var aiCtx = {
+      title: aiProj ? aiProj.title : '',
+      question: aiQid && aiSnap ? (function () {
+        var qm = (aiSnap.questions || []).find(function (q) { return q.id === aiQid; });
+        return qm ? qm.question : '';
+      })() : '',
+      fields: aiSnap ? aiSnap.dimensionResults.reduce(function (o, d) {
+        o[d.key] = { value: d.primaryLabel || (d.status === 'confirmed' ? d.primaryQuote : 'To be confirmed') };
+        return o;
+      }, {}) : {},
+      deliverables: aiSnap ? (aiSnap.confirmedFindings || []).slice(0, 5).map(function (f) { return { title: f.label }; }) : []
+    };
+    NS.AI.suggest(aiKind, aiCtx).then(function (res) {
+      var host = btn.parentElement;
+      if (!host) return;
+      var old = host.parentElement ? host.parentElement.querySelector('.suggestion-card') : null;
+      if (old) old.remove();
+      var card = document.createElement('div');
+      card.className = 'suggestion-card';
+      card.innerHTML = '';
+      var head = document.createElement('div');
+      head.className = 't-label-md text-muted';
+      head.textContent = res.mode === 'ai' ? 'AI suggestion — review before using' : 'Suggested wording (offline mode) — review before using';
+      var body = document.createElement('p');
+      body.className = 't-body-md';
+      body.style.margin = '6px 0 10px';
+      body.textContent = res.text;
+      var row = document.createElement('div');
+      row.className = 'row-gap-sm';
+      var accept = document.createElement('button');
+      accept.type = 'button';
+      accept.className = 'btn btn--primary btn--xs';
+      accept.textContent = 'Use this wording';
+      accept.setAttribute('data-action', 'ai-accept');
+      accept.setAttribute('data-kind', aiKind);
+      if (aiField) accept.setAttribute('data-field', aiField);
+      if (aiQid) accept.setAttribute('data-q-id', aiQid);
+      if (aiProj) accept.setAttribute('data-project-id', aiProj.id);
+      accept.setAttribute('data-suggestion', res.text.replace(/"/g, '&quot;'));
+      var reject = document.createElement('button');
+      reject.type = 'button';
+      reject.className = 'btn btn--ghost btn--xs';
+      reject.textContent = 'Dismiss';
+      reject.setAttribute('data-action', 'ai-reject');
+      row.appendChild(accept); row.appendChild(reject);
+      card.appendChild(head); card.appendChild(body); card.appendChild(row);
+      host.parentElement.insertBefore(card, host.nextSibling);
+    });
+  }
+
+  /* ---- First-use AI privacy disclosure (shown once, before any server call) ---- */
+  function openAiConsentModal() {
+    captureFocusOrigin();
+    state.activeModal = { type: 'ai-consent' };
+    var host = document.getElementById('modal-host');
+    if (!host) return;
+    host.innerHTML = '<div class="modal-card ai-consent-modal" role="dialog" aria-modal="true" aria-labelledby="ai-consent-title">' +
+      '<h2 id="ai-consent-title" class="t-headline-sm">Optional AI suggestions — what gets sent</h2>' +
+      '<p class="t-body-md">BriefReady\'s analysis is fully local. This <em>optional</em> feature can polish wording using an external AI provider — only after you allow it.</p>' +
+      '<div class="ai-consent-list">' +
+        '<div><strong>What is sent to the AI provider:</strong> the project title, extracted requirement values (e.g. budget, deadline), your clarification questions, and deliverable labels — a small excerpt, via our /api/suggest proxy.</div>' +
+        '<div><strong>What is NOT sent:</strong> your complete original client message, replies, brief edits, or any stored history.</div>' +
+        '<div><strong>How it\'s used:</strong> suggestions are labelled and never inserted automatically — you approve each one. If you decline, the deterministic offline suggestions still work.</div>' +
+      '</div>' +
+      '<div class="row-gap-sm" style="justify-content:flex-end;margin-top:16px;">' +
+        '<button type="button" class="btn btn--secondary btn--sm" data-action="ai-consent-declined">Use offline suggestions</button>' +
+        '<button type="button" class="btn btn--primary btn--sm" data-action="ai-consent-granted">Allow AI suggestions</button>' +
+      '</div>' +
+    '</div>';
+    host.hidden = false;
+    focusInsideDialog(host, host.querySelector('[data-action="ai-consent-granted"]'));
+  }
+
   function applyPendingMerge(resetEdits) {
     var pm = state.pendingMerge;
     if (!pm) return;
@@ -3979,6 +4349,14 @@
     }
     ensureInitialSnapshot(proj);
     proj.replies = proj.replies || [];
+    // Idempotent: a reply may only be appended (and versioned) once.
+    if (pm.replyId && proj.replies.some(function (r) { return r && r.id === pm.replyId; })) {
+      state.replyText = '';
+      state.replyLinkedIds = [];
+      closeModal();
+      navigate('#/project/' + encodeURIComponent(proj.id) + '/merged');
+      return;
+    }
     proj.replies.push({
       id: pm.replyId,
       text: pm.raw,
@@ -3999,16 +4377,18 @@
     }));
     proj.updatedLabel = 'Today';
     proj.updatedAt = new Date().toISOString();
+    // Record the confirmed reply as the next timeline revision (only after confirm).
+    var verRes = recordTimelineVersion(proj, pm);
     invalidateCache();
     persistProjects();
 
     var beforeScore = pm.beforeSnap.score;
     var afterScore = pm.afterSnap.score;
-    state.lastMergeMeta = { projectId: proj.id, beforeScore: beforeScore, replyId: pm.replyId };
+    state.lastMergeMeta = { projectId: proj.id, beforeScore: beforeScore, replyId: pm.replyId, versionLabel: verRes ? verRes.label : null };
     state.replyText = '';
     state.replyLinkedIds = [];
     closeModal();
-    showToast('Pass ' + proj.analyses.length + ' saved · ' + beforeScore + '/9 → ' + afterScore + '/9');
+    showToast('Pass ' + proj.analyses.length + ' saved · ' + beforeScore + '/9 → ' + afterScore + '/9' + (verRes ? ' · ' + verRes.label + ' recorded' : ''));
     navigate('#/project/' + encodeURIComponent(proj.id) + '/merged');
   }
 
@@ -4147,6 +4527,107 @@
       case 'go-history':
         navigate('#/history');
         break;
+      /* R3-1: encrypted share link unlock */
+      case 'clear-rewrites':
+        state.questionRewrites = [];
+        showToast('Reworded questions cleared');
+        render();
+        break;
+      case 'copy-rewrite':
+        copyWithFallback(target.getAttribute('data-rewrite-text') || '', 'Copied reworded question');
+        break;
+      case 'unlock-share': {
+        var upInput = document.getElementById('unlock-passphrase-input');
+        if (upInput && upInput.form) upInput.form.addEventListener('submit', function (e2) { e2.preventDefault(); });
+        var upVal = upInput ? upInput.value : '';
+        if (!upVal) break;
+        state.sharePassphrase = upVal;
+        render();
+        break;
+      }
+      case 'generate-passphrase': {
+        var gpInput = document.getElementById('share-passphrase-input');
+        if (gpInput && typeof NS.Crypto !== 'undefined') {
+          gpInput.value = NS.Crypto.generatePassphrase();
+          state.exportSharePassphrase = gpInput.value;
+          gpInput.focus();
+        }
+        break;
+      }
+      case 'toggle-share-encrypt': {
+        state.exportShareEncrypt = !state.exportShareEncrypt;
+        var tpRow = document.getElementById('share-passphrase-row');
+        if (tpRow) tpRow.hidden = !state.exportShareEncrypt;
+        break;
+      }
+
+      /* R3-2: human-in-the-loop AI suggestions */
+      case 'ai-suggest': {
+        state.pendingAiSuggestEl = target;
+        var aiConsent = NS.AI.getConsent();
+        if (aiConsent === 'granted') {
+          requestAiSuggestion(target);
+        } else if (aiConsent === 'declined') {
+          requestAiSuggestion(target); // ai.js keeps the server path off → offline fallback
+        } else {
+          openAiConsentModal();
+        }
+        break;
+      }
+      case 'ai-consent-allow':
+        NS.AI.setConsent('granted');
+        showToast('AI suggestions enabled — you can revoke anytime in Settings');
+        render();
+        break;
+      case 'ai-consent-revoke':
+        NS.AI.setConsent('declined');
+        showToast('AI consent revoked — offline suggestions only');
+        render();
+        break;
+      case 'ai-consent-granted':
+        NS.AI.setConsent('granted');
+        closeModal();
+        if (state.pendingAiSuggestEl) { requestAiSuggestion(state.pendingAiSuggestEl); state.pendingAiSuggestEl = null; }
+        break;
+      case 'ai-consent-declined':
+        NS.AI.setConsent('declined');
+        closeModal();
+        if (state.pendingAiSuggestEl) { requestAiSuggestion(state.pendingAiSuggestEl); state.pendingAiSuggestEl = null; }
+        showToast('Using offline suggestions — nothing is sent.');
+        break;
+      case 'ai-reject': {
+        var rjCard = target.closest ? target.closest('.suggestion-card') : null;
+        if (rjCard) rjCard.remove();
+        break;
+      }
+      case 'ai-accept': {
+        var acKind = target.getAttribute('data-kind');
+        var acField = target.getAttribute('data-field');
+        var acQid = target.getAttribute('data-q-id');
+        var acText = target.getAttribute('data-suggestion') || '';
+        var acProj = getProject(target.getAttribute('data-project-id'));
+        if (!acText) break;
+        if (acQid) {
+          state.questionRewrites = state.questionRewrites.filter(function (r) { return r.id !== acQid; });
+          state.questionRewrites.push({ id: acQid, text: acText });
+          showToast('Reworded question saved (AI-assisted)');
+        } else if (acProj && acField) {
+          acProj.draftEdits = acProj.draftEdits || {};
+          acProj.draftEdits[acField] = acText + ' (AI-assisted)';
+          persistProjects();
+          showToast('Wording applied as user edit (AI-assisted)');
+        }
+        render();
+        break;
+      }
+
+      /* R3-3: revision timeline */
+      case 'go-to-reply': {
+        var rp = getProject(target.getAttribute('data-project-id'));
+        if (rp) navigate('#/project/' + encodeURIComponent(rp.id) + '/reply');
+        break;
+      }
+
       case 'sign-out':
         state.userMenuOpen = false;
         Storage.clearSession();
@@ -4739,6 +5220,34 @@
         if (!ep6 || !state.exportShareChecked) break;
         var es6 = getSnapshot(ep6);
         var pay = Share.buildPayload(ep6, es6, getChecklistItems(ep6, es6));
+        var encChk = document.getElementById('share-encrypt-chk');
+        var passInput = document.getElementById('share-passphrase-input');
+        var useEnc = !!(encChk && encChk.checked);
+        var passVal = passInput ? passInput.value : '';
+        if (useEnc && typeof NS.Crypto !== 'undefined' && NS.Crypto.supported()) {
+          NS.Crypto.encryptToken(pay, passVal).then(function (enc2) {
+            var area = document.getElementById('share-link-area');
+            if (!enc2.ok) {
+              if (area) area.innerHTML = '<div class="inline-alert inline-alert--error" style="margin-top:0;"><span>' + esc(enc2.message || enc2.error) + '</span></div>';
+              return;
+            }
+            Storage.recordExportEvent(ep6, 'link');
+            persistProjects();
+            state.exportShareUrl = enc2.url;
+            if (area) {
+              area.innerHTML = '<div class="share-link-box">' +
+                '<input type="text" class="share-link-input" id="share-url-field" readonly value="' + escapeAttr(enc2.url) + '" aria-label="Encrypted shareable brief URL" />' +
+                '<div class="row-gap-sm" style="flex-wrap:nowrap;flex-shrink:0;">' +
+                  '<button type="button" class="btn btn--secondary btn--xs" data-action="copy-modal-share">Copy link</button>' +
+                  '<button type="button" class="btn btn--secondary btn--xs" data-action="open-modal-share">Open</button>' +
+                '</div>' +
+              '</div>' +
+              '<p class="t-label-sm text-muted" style="margin-top:6px;">' + formatNumber(enc2.length) + ' chars · Encrypted locally (AES-256-GCM). Passphrase: <strong>' + esc(passVal) + '</strong> — share it separately from the link.</p>';
+            }
+            showToast('Encrypted link created', { iconName: 'lock' });
+          });
+          break;
+        }
         Share.encode(pay).then(function (enc) {
           var area = document.getElementById('share-link-area');
           if (!enc.ok) {

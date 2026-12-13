@@ -10,6 +10,7 @@
   var NS = global.BriefReady = global.BriefReady || {};
 
   var PREFIX = '#br1.';
+  var PREFIX2 = '#br2.';
   var MAX_URL_LENGTH = 8000;
   var MAX_REQUEST_CHARS = 50000;
   var MAX_REPLIES_TOTAL_CHARS = 50000;
@@ -462,6 +463,25 @@
     }
   }
 
+  /* Decodes either #br1 (plain) or #br2 (encrypted) links.
+     For #br2 without a passphrase, resolves { ok:false, code:'NEEDS_PASSPHRASE' }. */
+  function decodeAny(hash, passphrase) {
+    if (typeof hash === 'string' && hash.indexOf(PREFIX2) === 0) {
+      var C = NS.Crypto;
+      if (!C) return Promise.resolve({ ok: false, error: 'Encrypted share links are not supported in this build.' });
+      return C.decryptToken(hash, passphrase || '').then(function (res) {
+        if (!res.ok) return res;
+        var valid = validatePayload(res.payload);
+        if (!valid) return { ok: false, code: 'MALFORMED', error: 'This share link appears damaged or incomplete.' };
+        return { ok: true, payload: valid, encrypted: true };
+      });
+    }
+    return decode(hash).then(function (res) {
+      if (res.ok) res.encrypted = false;
+      return res;
+    });
+  }
+
   NS.Share = {
     PREFIX: PREFIX,
     MAX_URL_LENGTH: MAX_URL_LENGTH,
@@ -469,6 +489,8 @@
     buildPayload: buildPayload,
     hydratePayload: hydratePayload,
     encode: encode,
-    decode: decode
+    decode: decode,
+    decodeAny: decodeAny,
+    PREFIX2: PREFIX2
   };
 })(window);

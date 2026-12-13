@@ -35,7 +35,7 @@
     {
       id: 'shivansh',
       role: 'Agency Producer',
-      name: 'Shivansh Gupata',
+      name: 'Shivansh Gupta',
       firstName: 'Shivansh',
       initials: 'SG',
       workspace: 'Forma Works',
@@ -47,7 +47,7 @@
     {
       id: 'omkar',
       role: 'Solo Freelancer',
-      name: 'Omkar Solar',
+      name: 'Omkar Solat',
       firstName: 'Omkar',
       initials: 'OS',
       workspace: 'Independent',
