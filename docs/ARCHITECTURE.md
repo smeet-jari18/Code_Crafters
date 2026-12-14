@@ -18,14 +18,14 @@ stores data.
     (reply reconciliation + conflicts) and **scope-drift** comparison. (The readiness gauge and
     merge logic live here — there are no separate gauge.js/merge.js files.)
   - `ai.js` — consent-gated AI suggestions (server mode + deterministic offline fallback).
-  - `crypto.js` — WebCrypto AES-256-GCM encrypted share-link codec (`#br2`).
+  - `crypto.js` — WebCrypto AES-256-GCM encrypted share-link codec (`#br2`) + seal/unseal primitives (vault, backups).
   - `share.js` — `#br1` full-state share codec + hydrate.
-  - `storage.js` — versioned `localStorage` persistence + memory fallback + recovery.
+  - `storage.js` — versioned `localStorage` persistence + memory fallback + recovery + opt-in at-rest vault (AES-256-GCM sealed blob; passphrase never persisted).
   - `export.js` — copy/clipboard fallback, Markdown download, email text, print sheet.
   - `data.js` — demo accounts, onboarding steps, example requests, seed projects.
   - `icons.js` — inline SVG icon set.
   - `app.js` loads all of the above via classic `<script>` tags (no bundler).
-- **Persistence:** `localStorage` (`briefready:v1:*`) with in-memory fallback + recovery.
+- **Persistence:** `localStorage` (`briefready:v1:*`) with in-memory fallback + recovery. With the opt-in vault enabled, projects are stored only as a sealed `briefready:v1:vault` blob (no plaintext on disk); passphrase-protected backups cover transfer/recovery.
 - **Sharing:** brief state encoded into the URL fragment (`#br1.…`, optional `#br2.…`
   encrypted). The fragment is never sent to a server.
 - **Service worker** (`sw.js`): versioned same-origin app-shell cache (v12); offline after first visit.

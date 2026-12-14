@@ -6,7 +6,7 @@
 
 **Version:** `1.3.1` · **Stack:** Pure Vanilla HTML / CSS / JS (Zero Build Step, Zero Frameworks) · **Architecture:** Local-First PWA (no third-party requests for analysis; optional consent-gated AI proxy) · **Tests:** `150 / 150` Passing (`node --test`) · **Hosting:** Vercel Static + read-only `/api/health` + optional consent-gated `/api/suggest`
 
-**BriefReady** turns messy, ambiguous client messages (chats, emails, intake notes) into **evidenced draft briefs**, **verbatim exclusion lists**, **prioritized clarification questions**, **merged Pass 2 updates**, **full-state serverless share links**, and **Scope Drift Radar** checks — **100% locally inside the user's browser** (0 remote database, zero third-party CDNs, zero AI guesswork). **Privacy model:** core analysis and storage are local-first; with the optional AI feature disabled, the app makes **no third-party AI requests**; when the optional AI is enabled *and* you grant consent, a limited allowlisted excerpt (title, requirement values, questions, deliverables — never the full message) is sent via `/api/suggest` to the external AI provider.
+**BriefReady** turns messy, ambiguous client messages (chats, emails, intake notes) into **evidenced draft briefs**, **verbatim exclusion lists**, **prioritized clarification questions**, **merged Pass 2 updates**, **full-state serverless share links (optionally expiring)**, and **Scope Drift Radar** checks — **100% locally inside the user's browser** (0 remote database, zero third-party CDNs, zero AI guesswork). **Privacy model:** core analysis and storage are local-first; with the optional AI feature disabled, the app makes **no third-party AI requests**; when the optional AI is enabled *and* you grant consent, a limited allowlisted excerpt (title, requirement values, questions, deliverables — never the full message) is sent via `/api/suggest` to the external AI provider.
 
 ---
 
@@ -35,7 +35,7 @@
 2. **I-2 — Two-pass Q&A + Readiness Gauge.** Paste the client's written reply → a conservative merge updates Missing→Confirmed **only** with a clear, quoted answer; conflicts are preserved side-by-side; readiness is shown as **x/9**, animated on real changes and computed from actual requirement states; immutable snapshots keep history.
 3. **I-3 — Scope Drift Radar.** Mark an agreed brief as the **baseline**, paste a newer message, and changes are classified **Added / Changed / Conflict / Already agreed / Needs review** — each with both quotes. The human decides; the baseline is never silently modified.
 
-**Also shipped (additional capabilities — not the three named improvements):** encrypted share links (AES-256-GCM), consent-gated AI suggestions with offline fallback, and a revision timeline. See `CHANGELOG.md` and `docs/THREE-IMPROVEMENTS.md`.
+**Also shipped (additional capabilities — not the three named improvements):** expiring + AES-256-GCM-encrypted share links, consent-gated AI suggestions with offline fallback, a revision timeline, opt-in at-rest vault encryption (AES-256-GCM) and passphrase-protected encrypted backups. See `CHANGELOG.md` and `docs/THREE-IMPROVEMENTS.md`.
 
 ---
 
@@ -81,7 +81,7 @@ BriefReady enforces three strict rules:
 | **Prioritized Questions** | Generates copy-ready client clarification messages grouped by priority (`P1` blocks scope/schedule → `P2` aligns effort/assets → `P3` style/platform/sign-off). |
 | **Full-State Share Links (`js/share.js` + `js/crypto.js`)** | Encodes compressed full brief state (`request` up to `50,000` chars, `replies`, `edits`, `exclusions`, optional `resolutions`) directly into `#br1.<payload>` URL fragments **client-side** (max `8,000` URL chars) — the link is never stored by any server. Read-only recipients re-run merge locally via `Share.hydratePayload()` and see upgraded scores (`Ready 7/9 (was 2/9)`) plus the **`incl. client answers (merged)`** chip. |
 | **Scope Drift Radar** | Compares any new mid-project client message against a locked **Agreed Baseline** to spot added features, timeline compression, or budget/platform shifts. |
-| **Exports & Print PDF (`js/export.js`)** | Clean plain-text, Markdown (`## Explicit exclusions`), JSON local backup/restore, and dedicated A4 print layout (`css/print.css`). |
+| **Exports & Print PDF (`js/export.js`)** | Clean plain-text, Markdown (`## Explicit exclusions`), JSON local backup/restore, passphrase-protected **encrypted backup** export/restore (AES-256-GCM), and dedicated A4 print layout (`css/print.css`). |
 | **Editorial Stationery UI + Ambient Video** | Self-hosted **Bodoni Moda**, **Gelasio**, and **Raleway** variable `.woff2` fonts (SIL OFL 1.1), Light parchment & Dark espresso themes, WCAG-friendly contrast, `prefers-reduced-motion` support, and a seamless sunlit olive-branch ambient video backdrop (`Everywhere` default, configurable to `Sign-in` or `Off` in Settings). |
 | **Offline-Ready PWA (`sw.js`)** | Versioned app-shell cache (`briefready-shell-v12`) precaching HTML, CSS, JS, and all 5 `.woff2` fonts; bypasses HTTP `206 Partial Content` `<video>` range requests safely. |
 | **Local-first, no third-party calls (AI off)** | Strict `vercel.json` CSP (`font-src 'self'`, `media-src 'self'`, `connect-src 'self'`). With optional AI disabled, `0` third-party network calls; with it enabled + consented, only `/api/suggest` contacts the AI provider. |

@@ -554,6 +554,7 @@
   function showToast(message, opts) {
     opts = opts || {};
     var host = document.getElementById('toast-host');
+    if (!host) return;
     if (toastTimer) clearTimeout(toastTimer);
     if (toastLeaveTimer) clearTimeout(toastLeaveTimer);
     var tone = opts.tone === 'paper' ? 'toast--paper' : 'toast--dark';
@@ -2641,7 +2642,7 @@
     if (!host) return;
     captureFocusOrigin();
     state.activeModal = { type: 'backup' };
-    host.innerHTML = '<div class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="backup-title">' +
+    host.innerHTML = '<div class="modal-positioner"><div class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="backup-title">' +
       '<h2 id="backup-title" class="t-headline-sm">Restore encrypted backup</h2>' +
       '<p class="t-body-md text-muted">Enter the passphrase for this backup file. Restoring replaces the projects on this device.</p>' +
       '<div class="row-gap-sm" style="margin-top:12px;">' +
@@ -2649,7 +2650,7 @@
         '<button type="button" class="btn btn--primary" data-action="restore-backup">Restore</button>' +
       '</div>' +
       '<p class="t-body-sm text-muted" id="backup-error" style="margin-top:8px;"></p>' +
-    '</div>';
+    '</div></div>';
     host.hidden = false;
     focusInsideDialog(host, host.querySelector('#backup-pass-input'));
   }
@@ -2659,7 +2660,7 @@
     if (!host) return;
     captureFocusOrigin();
     state.activeModal = { type: 'vault' };
-    host.innerHTML = '<div class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="vault-title">' +
+    host.innerHTML = '<div class="modal-positioner"><div class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="vault-title">' +
       '<h2 id="vault-title" class="t-headline-sm">Your data is encrypted</h2>' +
       '<p class="t-body-md text-muted">Enter your passphrase to unlock BriefReady. It is never stored.</p>' +
       '<div class="row-gap-sm" style="margin-top:12px;">' +
@@ -2667,7 +2668,7 @@
         '<button type="button" class="btn btn--primary" data-action="unlock-vault">Unlock</button>' +
       '</div>' +
       '<p class="t-body-sm text-muted" id="vault-error" style="margin-top:8px;"></p>' +
-    '</div>';
+    '</div></div>';
     host.hidden = false;
     focusInsideDialog(host, host.querySelector('#vault-pass-input'));
   }
@@ -2999,7 +3000,7 @@
             })() +
             '<div class="settings-row" style="display:block;">' +
               '<p class="t-body-md">Your requests are analysed and stored on this device. Optional AI wording suggestions (off by default) may send a small project excerpt to an external AI provider — only after you allow it.</p>' +
-              '<p class="t-body-md text-muted" style="margin-top:4px;">Share links encode the edited brief directly in the URL fragment — optionally encrypted with an AES-256-GCM passphrase whose key never leaves the link. Anyone holding the full link (and passphrase, if set) can read it; links cannot be revoked remotely.</p>' +
+              '<p class="t-body-md text-muted" style="margin-top:4px;">Share links encode the edited brief directly in the URL fragment — optionally encrypted with an AES-256-GCM passphrase whose key never leaves the link. Anyone holding the full link (and passphrase, if set) can read it; links cannot be revoked remotely, but an expiry (24h / 7d / 30d) retires a link automatically.</p>' +
               '<p class="t-body-sm text-muted" style="margin-top:6px;">Core analysis, saving and self-hosted editorial fonts make <strong>no third-party requests</strong>. The only optional outbound path is the consent-gated AI suggestion proxy; with it off, the app makes zero external requests.</p>' +
               '<p class="t-body-sm text-muted" style="margin-top:8px;">Storage status: <strong>' + (Storage.isAvailable() ? 'Active (v' + Storage.SCHEMA_VERSION + ' per-project localStorage · ' + state.projects.length + ' saved)' : 'Memory only (localStorage unavailable)') + '</strong></p>' +
             '</div>' +
@@ -3316,15 +3317,8 @@
                 '<div class="inline-alert inline-alert--warning" style="margin-top:0;align-items:flex-start;">' +
                   '<span class="row-gap-sm" style="align-items:flex-start;flex-wrap:nowrap;">' +
                     icon('warning', 'icon--sm') +
-                    '<span>Anyone with this link can read the brief. It includes the client\'s details and cannot be revoked remotely. <strong>Tip:</strong> protect it with a passphrase below — the key travels in the link, never on a server.</span>' +
+                    '<span>Anyone with this link can read the brief. It includes the client\'s details and cannot be revoked remotely — but you can set an expiry below so the link retires itself. <strong>Tip:</strong> protect it with a passphrase — the key travels in the link, never on a server.</span>' +
                   '</span>' +
-                '</div>' +
-                '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">' +
-                  '<label class="custom-check" style="color:var(--ink);">' +
-                    '<input type="checkbox" id="share-understand-chk"' + (state.exportShareChecked ? ' checked' : '') + ' />' +
-                    '<span>I understand</span>' +
-                  '</label>' +
-                  '<button type="button" id="create-share-btn" class="btn btn--primary btn--sm" data-action="generate-share-link" data-project-id="' + esc(project.id) + '"' + (state.exportShareChecked ? '' : ' disabled') + '>Create link</button>' +
                 '</div>' +
                 '<div class="export-share-nest" style="margin-top:10px;">' +
                   '<label class="custom-check" style="color:var(--ink);margin-bottom:8px;">' +
@@ -3345,6 +3339,13 @@
                     '<option value="30"' + (state.exportShareExpiry === 30 ? ' selected' : '') + '>Expires in 30 days</option>' +
                   '</select>' +
                   '<p class="t-body-sm text-muted" style="margin-top:6px;">An expired link shows “This link has expired” instead of the brief. On encrypted links the expiry is tamper-proof.</p>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;">' +
+                  '<label class="custom-check" style="color:var(--ink);">' +
+                    '<input type="checkbox" id="share-understand-chk"' + (state.exportShareChecked ? ' checked' : '') + ' />' +
+                    '<span>I understand</span>' +
+                  '</label>' +
+                  '<button type="button" id="create-share-btn" class="btn btn--primary btn--sm" data-action="generate-share-link" data-project-id="' + esc(project.id) + '"' + (state.exportShareChecked ? '' : ' disabled') + '>Create link</button>' +
                 '</div>' +
                 '<div id="share-link-area">' +
                   (state.exportShareUrl
@@ -3385,7 +3386,7 @@
       '<div class="modal-positioner">' +
         '<section class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="clear-dialog-title">' +
           '<h2 class="t-headline-sm" id="clear-dialog-title" style="margin-bottom:10px;">Delete all saved requests?</h2>' +
-          '<p class="t-body-md text-muted" style="margin-bottom:22px;">This removes all local BriefReady projects from this browser and cannot be undone. Shared URLs already copied elsewhere cannot be revoked remotely.</p>' +
+          '<p class="t-body-md text-muted" style="margin-bottom:22px;">This removes all local BriefReady projects from this browser and cannot be undone. Shared URLs already copied elsewhere stay readable until their expiry (or indefinitely, if no expiry was set).</p>' +
           '<div class="row-gap-sm" style="justify-content:space-between;flex-wrap:wrap;">' +
             '<button type="button" class="btn btn--ghost btn--sm" data-action="export-backup-json">' + icon('download', 'icon--xs') + '<span>Export backup</span></button>' +
             '<div class="row-gap-sm">' +
