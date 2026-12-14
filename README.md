@@ -2,7 +2,7 @@
 
 > **Curated client clarity, preserved verbatim.**
 
-**Live Demo:** [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) · **Health Endpoint:** [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health)
+**Live Demo:** [https://briefready-r3-final.vercel.app/](https://briefready-r3-final.vercel.app/) · **Repository:** [https://github.com/smeet-jari18/Code_Crafters](https://github.com/smeet-jari18/Code_Crafters) · **Health Endpoint:** [`/api/health`](https://briefready-r3-final.vercel.app/api/health)
 
 **Version:** `1.3.1` · **Stack:** Pure Vanilla HTML / CSS / JS (Zero Build Step, Zero Frameworks) · **Architecture:** Local-First PWA (no third-party requests for analysis; optional consent-gated AI proxy) · **Tests:** `150 / 150` Passing (`node --test`) · **Hosting:** Vercel Static + read-only `/api/health` + optional consent-gated `/api/suggest`
 
@@ -14,12 +14,12 @@
 
 | Resource | Live URL | Status |
 |---|---|---|
-| **Production Web App** | [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) | Static SPA · Strict CSP · `0` third-party requests (analysis/storage; optional AI sends a limited excerpt only when enabled + consented) |
-| **Read-Only Health API (`GET` / `HEAD`)** | [https://code-crafters-alpha-ruby.vercel.app/api/health](https://code-crafters-alpha-ruby.vercel.app/api/health) | `200 OK` JSON · `no-store` · `POST` → `405` |
-| **PWA Manifest** | [https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest](https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v12`) |
+| **Production Web App** | [https://briefready-r3-final.vercel.app/](https://briefready-r3-final.vercel.app/) | Static SPA · Strict CSP · `0` third-party requests (analysis/storage; optional AI sends a limited excerpt only when enabled + consented) |
+| **Read-Only Health API (`GET` / `HEAD`)** | [https://briefready-r3-final.vercel.app/api/health](https://briefready-r3-final.vercel.app/api/health) | `200 OK` JSON · `no-store` · `POST` → `405` |
+| **PWA Manifest** | [https://briefready-r3-final.vercel.app/manifest.webmanifest](https://briefready-r3-final.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v12`) |
 
 **Try it in 30 seconds:**
-1. Open **[code-crafters-alpha-ruby.vercel.app](https://code-crafters-alpha-ruby.vercel.app/)** → note the **`DEMO ONLY — no real accounts`** badge and tap any team role (`Smeet Jariwala` selected by default) → click **`Sign in & open dashboard →`**.
+1. Open **[briefready-r3-final.vercel.app](https://briefready-r3-final.vercel.app/)** → note the **`DEMO ONLY — no real accounts`** badge and tap any team role (`Smeet Jariwala` selected by default) → click **`Sign in & open dashboard →`**.
 2. Click **`Bakery website`** example (or append *"No blog needed. No mobile app."*) → click **`Analyse request →`**.
 3. Open **Brief** tab → check **`Explicitly NOT included`** + right-side Outline counter.
 4. Open **Reply** tab → choose the full sample reply → click **Merge** to see the score jump (`2/9 → 7/9` or `8/9`).
@@ -241,7 +241,7 @@ Share links **never** transmit client briefs to any backend server. Browsers omi
 sequenceDiagram
     actor Sender as Sender (Team Member)
     participant SApp as Sender Browser<br/>(js/app.js + js/share.js + js/crypto.js + js/ai.js)
-    participant ShareUrl as Share URL<br/>code-crafters-alpha-ruby.vercel.app/#br1.{data}
+    participant ShareUrl as Share URL<br/>briefready-r3-final.vercel.app/#br1.{data}
     participant RApp as Recipient Browser<br/>(Incognito / Zero localStorage)
     actor Client as Recipient (Client / Judge)
 
@@ -551,14 +551,14 @@ BriefReady ships two **stateless** Vercel serverless functions: `api/health.js` 
 - **Security:** keys are server-side only. **Client consent is not authentication** — the public endpoint can be called directly. Until **Vercel Firewall / edge rate limiting** and **provider spending limits** are configured, keep it off (`AI_SUGGEST_ENABLED=0` kill switch). A same-origin Origin check exists as defense-in-depth only; it is **not** a substitute for rate limiting (which is not currently configured).
 - **Response:** `{ ok, mode: 'ai', provider, text }` on success; `{ ok:false, mode:'fallback' }` on error/timeout so the client falls back offline.
 ### `/api/health` (read-only)
-- **Live Endpoint:** [https://code-crafters-alpha-ruby.vercel.app/api/health](https://code-crafters-alpha-ruby.vercel.app/api/health)
+- **Live Endpoint:** [https://briefready-r3-final.vercel.app/api/health](https://briefready-r3-final.vercel.app/api/health)
 - **Allowed Methods:** `GET`, `HEAD`
 - **Cache Header:** `Cache-Control: no-store, max-age=0`
 - **Quick Check:**
   ```bash
-  curl -i https://code-crafters-alpha-ruby.vercel.app/api/health
+  curl -i https://briefready-r3-final.vercel.app/api/health
   # Disallowed method check -> 405 Method Not Allowed (Allow: GET, HEAD)
-  curl -i -X POST https://code-crafters-alpha-ruby.vercel.app/api/health
+  curl -i -X POST https://briefready-r3-final.vercel.app/api/health
   ```
 - **Response (`200 OK`):**
 
@@ -697,14 +697,14 @@ for f in js/*.js api/*.js sw.js tests/*.js; do node --check "$f" || exit 1; done
 
 ## Deployment (Vercel)
 
-- **Live Production Deployment:** [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/)
+- **Live Production Deployment:** [https://briefready-r3-final.vercel.app/](https://briefready-r3-final.vercel.app/)
 
 To deploy or update your own instance:
 1. Push the `briefready-video/` directory to your GitHub repository (or run `npx vercel --prod` directly inside `briefready-video/`).
 2. **Framework Preset:** `Other` (no build command needed; output directory is `.`).
 3. Verify after deploy:
-   - Open [`/`](https://code-crafters-alpha-ruby.vercel.app/) → confirm `DEMO ONLY — no real accounts` badge, all 5 team demo names (`Smeet Jariwala`, `Prince Rana`, `Shivansh Gupta`, `Omkar Solat`, `Prafull Mayank Singh`), self-hosted fonts, ambient `.webm`/`.mp4` (`206 Partial Content`), and `0` third-party calls in DevTools Network tab (with optional AI suggestions off).
-   - Open [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health) → confirm `200 OK` JSON with `"mode": "local-first"`, `"storage": "none"`, and `Cache-Control: no-store, max-age=0`.
+   - Open [`/`](https://briefready-r3-final.vercel.app/) → confirm `DEMO ONLY — no real accounts` badge, all 5 team demo names (`Smeet Jariwala`, `Prince Rana`, `Shivansh Gupta`, `Omkar Solat`, `Prafull Mayank Singh`), self-hosted fonts, ambient `.webm`/`.mp4` (`206 Partial Content`), and `0` third-party calls in DevTools Network tab (with optional AI suggestions off).
+   - Open [`/api/health`](https://briefready-r3-final.vercel.app/api/health) → confirm `200 OK` JSON with `"mode": "local-first"`, `"storage": "none"`, and `Cache-Control: no-store, max-age=0`.
    - Test a merged brief share link (`#br1....`) in an **Incognito** window → confirm upgraded score and **`incl. client answers (merged)`** chip render locally.
 
 ---

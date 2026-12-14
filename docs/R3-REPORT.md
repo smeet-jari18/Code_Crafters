@@ -1,6 +1,6 @@
 # BriefReady — Round 3 report (Code Sprinters)
 
-**Live:** https://code-crafters-alpha-ruby.vercel.app · **Repo:** this repository · **Health:** /api/health
+**Live:** https://briefready-r3-final.vercel.app · **Repo:** https://github.com/smeet-jari18/Code_Crafters · **Health:** /api/health
 
 ## Problem → solution (recap)
 Freelancers receive vague client messages ("build a modern website quickly") that omit scope, deadline, budget, content ownership and the definition of done. BriefReady turns **one pasted message** into an evidenced draft brief: every Confirmed point quotes the client verbatim, vague wording is flagged (never interpreted), and undecided items say "To be confirmed" — with prioritised questions to ask. Local-first and deterministic; the only optional outbound call is the consent-gated AI suggestion proxy.
