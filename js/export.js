@@ -380,6 +380,26 @@
     }
   }
 
+  /* ---- Encrypted backup (AES-256-GCM, WebCrypto) ----
+     Export all local projects as a passphrase-protected .json; import restores them. */
+  async function buildEncryptedBackup(payload, passphrase) {
+    if (!NS.Crypto || !NS.Crypto.seal) return { ok: false, error: 'Encryption unavailable.' };
+    var res = await NS.Crypto.seal({ v: 1, kind: 'briefready-backup', at: Date.now(), data: payload }, passphrase);
+    if (!res.ok) return { ok: false, error: 'Could not encrypt backup.' };
+    return { ok: true, blob: res.blob };
+  }
+
+  async function parseEncryptedBackup(blob, passphrase) {
+    if (!NS.Crypto || !NS.Crypto.unseal) return { ok: false, error: 'Encryption unavailable.' };
+    var res = await NS.Crypto.unseal(blob, passphrase);
+    if (!res.ok) return { ok: false, error: res.code === 'WRONG_PASSPHRASE' ? 'Wrong passphrase (or the file is corrupted).' : 'Could not read backup.' };
+    var obj = res.value;
+    if (!obj || obj.kind !== 'briefready-backup' || typeof obj.data !== 'object') {
+      return { ok: false, error: 'Not a BriefReady backup file.' };
+    }
+    return { ok: true, data: obj.data, at: obj.at };
+  }
+
   NS.Export = {
     resolveFieldText: resolveFieldText,
     formatOverview: formatOverview,
@@ -387,6 +407,8 @@
     buildMarkdownBrief: buildMarkdownBrief,
     buildEmailBrief: buildEmailBrief,
     buildQuestionsPreview: buildQuestionsPreview,
+    buildEncryptedBackup: buildEncryptedBackup,
+    parseEncryptedBackup: parseEncryptedBackup,
     buildRadarResponseText: buildRadarResponseText,
     downloadMarkdown: downloadMarkdown,
     downloadJson: downloadJson,

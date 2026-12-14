@@ -24,7 +24,7 @@ module.exports = function handler(req, res) {
   var payload = {
     ok: true,
     service: 'briefready',
-    version: '1.3.0',
+    version: '1.3.1',
     mode: 'local-first',
     storage: 'none',
     persistence: 'client-side (browser localStorage only)',

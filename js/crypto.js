@@ -147,6 +147,38 @@
     return w1 + '-' + w2 + '-' + n;
   }
 
+  /* ---- seal/unseal: encrypt a JSON value to a string with a passphrase.
+     Used for at-rest localStorage encryption and encrypted backup files. ---- */
+  async function seal(obj, passphrase) {
+    if (!subtle()) return { ok: false, code: 'UNSUPPORTED' };
+    var json = JSON.stringify(obj);
+    var bytes = new global.TextEncoder().encode(json);
+    var salt = global.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+    var iv = global.crypto.getRandomValues(new Uint8Array(IV_BYTES));
+    var key = await deriveKey(passphrase, salt);
+    var ct = new Uint8Array(await subtle().encrypt({ name: 'AES-GCM', iv: iv }, key, bytes));
+    var combined = new Uint8Array(salt.length + iv.length + ct.length);
+    combined.set(salt, 0); combined.set(iv, SALT_BYTES); combined.set(ct, SALT_BYTES + IV_BYTES);
+    return { ok: true, blob: bytesToBase64Url(combined) };
+  }
+
+  async function unseal(blob, passphrase) {
+    if (!subtle()) return { ok: false, code: 'UNSUPPORTED' };
+    try {
+      var combined = base64UrlToBytes(blob);
+      if (combined.length <= SALT_BYTES + IV_BYTES + 16) return { ok: false, code: 'MALFORMED' };
+      var salt = combined.slice(0, SALT_BYTES);
+      var iv = combined.slice(SALT_BYTES, SALT_BYTES + IV_BYTES);
+      var ct = combined.slice(SALT_BYTES + IV_BYTES);
+      var key = await deriveKey(passphrase, salt);
+      var plain = new Uint8Array(await subtle().decrypt({ name: 'AES-GCM', iv: iv }, key, ct));
+      var obj = JSON.parse(new global.TextDecoder('utf-8', { fatal: true }).decode(plain));
+      return { ok: true, value: obj };
+    } catch (e) {
+      return { ok: false, code: 'WRONG_PASSPHRASE' };
+    }
+  }
+
   NS.Crypto = {
     PREFIX2: PREFIX2,
     MAX_TOKEN_CHARS: MAX_TOKEN_CHARS,
@@ -154,6 +186,8 @@
     encryptToken: encryptToken,
     decryptToken: decryptToken,
     generatePassphrase: generatePassphrase,
+    seal: seal,
+    unseal: unseal,
     supported: function () { return !!subtle(); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

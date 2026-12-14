@@ -28,7 +28,7 @@ stores data.
 - **Persistence:** `localStorage` (`briefready:v1:*`) with in-memory fallback + recovery.
 - **Sharing:** brief state encoded into the URL fragment (`#br1.…`, optional `#br2.…`
   encrypted). The fragment is never sent to a server.
-- **Service worker** (`sw.js`): versioned same-origin app-shell cache (v11); offline after first visit.
+- **Service worker** (`sw.js`): versioned same-origin app-shell cache (v12); offline after first visit.
 
 ## Vercel
 - **Static hosting** of the browser bundle (CSP `default-src 'self'`, `connect-src 'self'`).

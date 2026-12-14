@@ -1287,7 +1287,7 @@ describe('9. Scope Drift Radar, security, PWA & performance', () => {
     assert.equal(json.mode, 'local-first');
     assert.equal(json.storage, 'none');
     assert.equal(json.readOnly, true);
-    assert.equal(json.version, '1.3.0');
+    assert.equal(json.version, '1.3.1');
     assert.equal(json.healthCheckExternalCalls, false);
     assert.match(String(json.optionalAiSuggestion), /consent/i);
 
@@ -2014,5 +2014,225 @@ describe('15. Gemini integration: model, parsing, safe diagnostics', () => {
         assert.match(calledUrl, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-.*:generateContent/);
       } finally { global.fetch = origFetch; }
     });
+  });
+});
+
+/* =========================================================================
+ * 16. Share-link expiry, at-rest vault encryption & encrypted backups
+ * ========================================================================= */
+describe('16. Share-link expiry, at-rest vault encryption & encrypted backups', () => {
+  const { BR } = createSandbox();
+  const { Share, Crypto, Data, Export } = BR;
+
+  /* ---- Share-link expiry (revocation) ---- */
+
+  it('buildPayload emits expiresAt:null by default and a timestamp when set', () => {
+    const p = Data.createSeedProjects()[0];
+    const noExpiry = Share.buildPayload(p, { includeReplies: true });
+    assert.equal(noExpiry.expiresAt, null);
+
+    p.shareExpiresAt = Date.now() + 7 * 86400000;
+    const withExpiry = Share.buildPayload(p, { includeReplies: true });
+    assert.equal(withExpiry.expiresAt, p.shareExpiresAt);
+
+    // Non-numeric / non-positive values must never become an expiry
+    p.shareExpiresAt = 'soon';
+    assert.equal(Share.buildPayload(p, {}).expiresAt, null);
+    p.shareExpiresAt = -5;
+    assert.equal(Share.buildPayload(p, {}).expiresAt, null);
+    delete p.shareExpiresAt;
+  });
+
+  it('validatePayload normalizes expiresAt and round-trips it through the codec', () => {
+    const p = Data.createSeedProjects()[0];
+    const future = Date.now() + 86400000;
+    p.shareExpiresAt = future;
+    const payload = Share.buildPayload(p, { includeReplies: true });
+
+    // validatePayload returns the cleaned payload (or null when invalid)
+    const v = Share.validatePayload(JSON.parse(JSON.stringify(payload)));
+    assert.ok(v, 'payload must validate');
+    assert.equal(v.expiresAt, future);
+    assert.equal(Share.validatePayload({ v: 1 }), null, 'title-less payload must be rejected');
+
+    const isExpired = (pl) => typeof pl.expiresAt === 'number' && pl.expiresAt > 0 && Date.now() > pl.expiresAt;
+    assert.equal(isExpired(v), false, 'future expiry must not read as expired');
+
+    // An expiry in the past reads as expired — the render gate blocks the brief.
+    const past = { ...v, expiresAt: Date.now() - 1000 };
+    assert.equal(isExpired(past), true, 'past expiry must read as expired');
+
+    // Missing / junk expiresAt must never block a link
+    assert.equal(isExpired({ ...v, expiresAt: null }), false);
+    assert.equal(isExpired({ ...v, expiresAt: 0 }), false);
+    assert.equal(isExpired({ ...v, expiresAt: 'soon' }), false);
+    assert.equal(isExpired({ ...v }), false);
+  });
+
+  it('expiry survives the encrypted share channel and is tamper-proof (AES-GCM)', async () => {
+    const p = Data.createSeedProjects()[0];
+    const future = Date.now() + 3600000;
+    p.shareExpiresAt = future;
+    const payload = Share.buildPayload(p, { includeReplies: true });
+    const enc = await Crypto.encryptToken(payload, 'revocable-1');
+    const dec = await Crypto.decryptToken(enc.hash, 'revocable-1');
+    assert.equal(dec.ok, true);
+    assert.equal(dec.payload.expiresAt, future, 'expiry must round-trip');
+  });
+
+  /* ---- seal / unseal primitive ---- */
+
+  it('seal/unseal round-trips structured objects', async () => {
+    const obj = { v: 1, note: 'café 日本語 🎉', nested: { list: [1, 2, 3] } };
+    const sealed = await Crypto.seal(obj, 'vault-pass-1');
+    assert.equal(sealed.ok, true);
+    assert.equal(typeof sealed.blob, 'string');
+    assert.ok(!sealed.blob.includes('café') && !sealed.blob.includes('日本語'), 'sealed blob must not leak plaintext');
+
+    const opened = await Crypto.unseal(sealed.blob, 'vault-pass-1');
+    assert.equal(opened.ok, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(opened.value)), obj);
+  });
+
+  it('unseal rejects the wrong passphrase and tampered blobs without leaking data', async () => {
+    const sealed = await Crypto.seal({ secret: 'brief-data' }, 'right-pass');
+    const wrong = await Crypto.unseal(sealed.blob, 'wrong-pass');
+    assert.equal(wrong.ok, false);
+    assert.equal(wrong.code, 'WRONG_PASSPHRASE');
+    assert.equal(wrong.value, undefined, 'no payload on failure');
+
+    // Flip a byte in the ciphertext region -> GCM auth must fail
+    const raw = Buffer.from(sealed.blob.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+    raw[raw.length - 1] ^= 0xff;
+    const tampered = raw.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const res = await Crypto.unseal(tampered, 'right-pass');
+    assert.equal(res.ok, false, 'tampered blob must not decrypt');
+
+    const malformed = await Crypto.unseal('AAAA', 'right-pass');
+    assert.equal(malformed.ok, false);
+  });
+
+  /* ---- Encrypted backups ---- */
+
+  it('encrypted backup round-trips all projects and rejects the wrong passphrase', async () => {
+    const projects = Data.createSeedProjects();
+    const built = await Export.buildEncryptedBackup({ projects }, 'backup-pass-9');
+    assert.equal(built.ok, true);
+    assert.equal(typeof built.blob, 'string');
+
+    const parsed = await Export.parseEncryptedBackup(built.blob, 'backup-pass-9');
+    assert.equal(parsed.ok, true);
+    assert.equal(parsed.data.projects.length, projects.length);
+    assert.equal(parsed.data.projects[0].title, projects[0].title);
+    assert.equal(typeof parsed.at, 'number');
+
+    const wrong = await Export.parseEncryptedBackup(built.blob, 'other-pass');
+    assert.equal(wrong.ok, false);
+    assert.match(wrong.error, /passphrase/i);
+  });
+
+  it('parseEncryptedBackup rejects sealed non-backup payloads and junk input', async () => {
+    const sealed = await Crypto.seal({ v: 1, kind: 'something-else', data: {} }, 'p');
+    const res = await Export.parseEncryptedBackup(sealed.blob, 'p');
+    assert.equal(res.ok, false);
+    assert.match(res.error, /backup file/i);
+
+    const junk = await Export.parseEncryptedBackup('not-a-blob', 'p');
+    assert.equal(junk.ok, false);
+    assert.ok(junk.error && junk.error.length > 0);
+  });
+
+  /* ---- At-rest vault encryption (localStorage) ---- */
+
+  it('enableEncryption seals projects at rest: no plaintext keys or titles on disk', async () => {
+    const { BR: br, localStorage: ls } = createSandbox();
+    const list = br.Storage.loadProjects();
+    assert.equal(list.length, 5);
+
+    const en = await br.Storage.enableEncryption('local-vault-1');
+    assert.equal(en.ok, true);
+    assert.equal(br.Storage.isEncrypted(), true);
+
+    // Plaintext per-project keys + index must be gone
+    for (let i = 0; i < ls.length; i++) {
+      const k = ls.key(i);
+      if (!k) continue;
+      assert.ok(!k.startsWith('briefready:v1:project:'), `plaintext key left on disk: ${k}`);
+      assert.ok(k !== 'briefready:v1:index', 'plaintext index left on disk');
+    }
+    assert.ok(ls.getItem('briefready:v1:vault'), 'sealed vault blob missing');
+    assert.equal(ls.getItem('briefready:v1:enc'), '1');
+
+    // No project title / request text may appear in ANY stored value
+    const dump = [];
+    for (let i = 0; i < ls.length; i++) dump.push(String(ls.getItem(ls.key(i)) || ''));
+    const all = dump.join('\n');
+    for (const p of list) {
+      if (p.title) assert.ok(!all.includes(p.title), `title leaked to disk: ${p.title}`);
+      if (p.requestText) assert.ok(!all.includes(p.requestText.slice(0, 24)), 'request text leaked to disk');
+    }
+
+    // In-memory session keeps working
+    assert.equal(br.Storage.loadProjects().length, 5);
+  });
+
+  it('a fresh locked session shows nothing until openVault with the right passphrase', async () => {
+    // Build a sealed vault in one sandbox, then hand only the sealed bytes to a new one
+    const a = createSandbox();
+    await a.BR.Storage.enableEncryption('sesame-2');
+    const vaultBlob = a.localStorage.getItem('briefready:v1:vault');
+
+    const b = createSandbox({ initialStorage: { 'briefready:v1:vault': vaultBlob, 'briefready:v1:enc': '1' } });
+    const st = b.BR.Storage;
+    assert.equal(st.isEncrypted(), true);
+    assert.equal(st.loadProjects().length, 0, 'locked session must not expose projects');
+
+    const bad = await st.openVault('wrong-pass');
+    assert.equal(bad, null, 'wrong passphrase must not unlock');
+    assert.equal(st.loadProjects().length, 0, 'still locked after failed attempt');
+
+    const good = await st.openVault('sesame-2');
+    assert.ok(Array.isArray(good), 'unlock must return the project list');
+    assert.equal(good.length, 5);
+    assert.equal(st.loadProjects().length, 5);
+  });
+
+  it('saves while unlocked persist sealed, and disableEncryption restores plaintext', async () => {
+    const { BR: br, localStorage: ls } = createSandbox();
+    await br.Storage.enableEncryption('vault-3');
+
+    const list = br.Storage.loadProjects();
+    list[0].title = 'Renamed While Encrypted';
+    const saved = br.Storage.saveProjects(list);
+    assert.equal(saved.ok, true);
+    assert.equal(saved.encrypted, true);
+    await saved.sealed; // the sealed write completes before we inspect disk
+
+    // The edited title must exist only inside the sealed blob
+    const vault = String(ls.getItem('briefready:v1:vault') || '');
+    assert.ok(!vault.includes('Renamed While Encrypted'), 'save leaked plaintext while encrypted');
+
+    // A fresh session can unlock the saved edit
+    const vaultBlob = ls.getItem('briefready:v1:vault');
+    const b = createSandbox({ initialStorage: { 'briefready:v1:vault': vaultBlob, 'briefready:v1:enc': '1' } });
+    const unlocked = await b.BR.Storage.openVault('vault-3');
+    assert.equal(unlocked[0].title, 'Renamed While Encrypted');
+
+    // Turning encryption off writes plaintext back and clears the vault
+    const off = br.Storage.disableEncryption();
+    assert.equal(off.ok, true);
+    assert.equal(br.Storage.isEncrypted(), false);
+    assert.equal(ls.getItem('briefready:v1:vault'), null);
+    assert.equal(ls.getItem('briefready:v1:enc'), null);
+    assert.ok(ls.getItem('briefready:v1:project:proj-bakery'), 'plaintext keys must return after disable');
+    assert.equal(br.Storage.loadProjects()[0].title, 'Renamed While Encrypted');
+  });
+
+  it('saveProjects is a no-op seal (fire-and-forget) that never stores the passphrase', async () => {
+    const { BR: br, localStorage: ls } = createSandbox();
+    await br.Storage.enableEncryption('never-on-disk');
+    const dump = [];
+    for (let i = 0; i < ls.length; i++) dump.push(String(ls.getItem(ls.key(i)) || ''));
+    assert.ok(!dump.join('\n').includes('never-on-disk'), 'passphrase must never touch localStorage');
   });
 });

@@ -10,10 +10,19 @@
   history are never sent.** Revoking consent immediately stops further AI requests; the
   deterministic analyzer keeps working offline.
 - **Share links** encode the brief in the URL fragment. Optional AES-256-GCM encryption
-  (passphrase stays in the link/your head). Unencrypted links warn first and can't be revoked
-  (no server).
-- **Honest storage caveat:** localStorage is **not encrypted** and there is **no cloud
-  backup** — clearing browser data may delete saved projects unless you export a backup.
+  (passphrase stays in the link/your head). Every link can be given an **expiry (24h / 7d /
+  30d)** — an expired link shows "This link has expired" and never reveals the brief; on
+  encrypted links the expiry is inside the authenticated ciphertext, so it cannot be tampered
+  with. A leaked unexpired link is still readable until it expires (no server-side kill switch).
+- **At-rest encryption (opt-in vault):** Settings → Local data encryption seals all projects
+  with AES-256-GCM (PBKDF2-SHA256, 250k iterations) so localStorage holds **only a sealed
+  blob — no plaintext keys, titles or request text on disk**. The passphrase is never stored;
+  after a reload the app stays locked until it is re-entered (wrong passphrase reveals
+  nothing). With the vault off, projects sit in plain localStorage — the status is shown
+  honestly in Settings either way.
+- **Encrypted backups:** Settings → Download backup exports all projects as a
+  passphrase-protected file (survives clearing browser data); Restore reads it back and
+  rejects wrong passphrases or non-backup files.
 
 ## Security
 - **CSP** `default-src 'self'; connect-src 'self'`; `nosniff`, `no-referrer`, Permissions-Policy.

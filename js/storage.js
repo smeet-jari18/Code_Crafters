@@ -300,6 +300,79 @@
     };
   }
 
+  /* ---- At-rest encryption (opt-in vault) ----
+     When enabled, projects are stored only as an AES-GCM sealed blob in
+     localStorage (no plaintext on disk). The passphrase-derived key is cached
+     in memory after unlock; localStorage itself is never given the key. */
+  var vaultList = null;   // decrypted cache (encrypted mode)
+  var vaultPass = null;   // in-memory passphrase (never persisted)
+
+  function isEncrypted() {
+    try { return !!safeGetRaw('briefready:v1:enc'); }
+    catch (e) { return false; }
+  }
+  function safeGetRaw(k) {
+    var st = getStore();
+    if (!st) return null;
+    try { return st.getItem(k); } catch (e) { return null; }
+  }
+
+  async function sealVault(list, pass) {
+    if (!NS.Crypto || !NS.Crypto.seal) return false;
+    var res = await NS.Crypto.seal({ v: 1, projects: list }, pass);
+    if (!res.ok) return false;
+    var st = getStore();
+    if (!st) return false;
+    try { st.setItem('briefready:v1:vault', res.blob); st.setItem('briefready:v1:enc', '1'); return true; }
+    catch (e) { return false; }
+  }
+
+  async function openVault(pass) {
+    var st = getStore();
+    var blob = st ? safeGetRaw('briefready:v1:vault') : null;
+    if (!blob) return null;
+    if (!NS.Crypto || !NS.Crypto.unseal) return null;
+    var res = await NS.Crypto.unseal(blob, pass);
+    if (!res.ok || !res.value || !Array.isArray(res.value.projects)) return null;
+    vaultPass = pass;
+    vaultList = res.value.projects.map(normalizeProjectRecord);
+    return vaultList;
+  }
+
+  /* Enable encryption: seal current projects, drop plaintext keys. */
+  async function enableEncryption(pass) {
+    var list = loadProjects();
+    var ok = await sealVault(list, pass);
+    if (!ok) return { ok: false };
+    vaultPass = pass;
+    vaultList = list;
+    // remove plaintext per-project keys + index
+    try {
+      var st = getStore();
+      if (st) {
+        var keys = [];
+        for (var i = 0; i < st.length; i++) {
+          var k = st.key(i);
+          if (k && (k.indexOf(PROJECT_PREFIX) === 0 || k === KEYS.INDEX)) keys.push(k);
+        }
+        keys.forEach(function (k) { st.removeItem(k); });
+      }
+    } catch (e) {}
+    return { ok: true };
+  }
+
+  /* Disable encryption: write plaintext back, clear the vault. */
+  function disableEncryption(pass) {
+    var list = vaultList || [];
+    vaultPass = null; vaultList = null;
+    try {
+      var st = getStore();
+      if (st) { st.removeItem('briefready:v1:vault'); st.removeItem('briefready:v1:enc'); }
+    } catch (e) {}
+    saveProjects(list);
+    return { ok: true };
+  }
+
   function saveProjects(projects) {
     // Refuse overwriting storage if an unknown future schema was detected until user explicitly exports/clears
     if (recoveryInfo && recoveryInfo.reason === 'future-version') {
@@ -309,6 +382,13 @@
     }
 
     var list = Array.isArray(projects) ? projects : [];
+    // Encrypted mode: keep plaintext in memory, seal to localStorage.
+    if (isEncrypted() && vaultPass) {
+      vaultList = list.map(function (p) { return normalizeProjectRecord(p); });
+      var sealing = sealVault(vaultList, vaultPass);
+      lastSaveState = 'saved';
+      return { ok: true, encrypted: true, sealed: sealing };
+    }
     var normalized = list.map(function (p) {
       var n = normalizeProjectRecord(p);
       n.revision = (typeof p.revision === 'number' ? p.revision : 0) + 1;
@@ -376,6 +456,10 @@
 
   function loadProjects() {
     recoveryInfo = null;
+    // Encrypted mode: serve the in-memory (decrypted) list; empty until unlocked.
+    if (isEncrypted()) {
+      return Array.isArray(vaultList) ? vaultList : [];
+    }
     var st = getStore();
     if (!st) {
       storageOk = false;
@@ -644,6 +728,10 @@
   testStorage();
 
   NS.Storage = {
+    isEncrypted: isEncrypted,
+    enableEncryption: enableEncryption,
+    disableEncryption: disableEncryption,
+    openVault: openVault,
     addVersion: addVersion,
     normalizeVersions: normalizeVersions,
     SCHEMA_VERSION: SCHEMA_VERSION,

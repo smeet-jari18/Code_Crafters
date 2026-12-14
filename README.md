@@ -4,7 +4,7 @@
 
 **Live Demo:** [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) · **Health Endpoint:** [`/api/health`](https://code-crafters-alpha-ruby.vercel.app/api/health)
 
-**Version:** `1.3.0` · **Stack:** Pure Vanilla HTML / CSS / JS (Zero Build Step, Zero Frameworks) · **Architecture:** Local-First PWA (no third-party requests for analysis; optional consent-gated AI proxy) · **Tests:** `139 / 139` Passing (`node --test`) · **Hosting:** Vercel Static + read-only `/api/health` + optional consent-gated `/api/suggest`
+**Version:** `1.3.1` · **Stack:** Pure Vanilla HTML / CSS / JS (Zero Build Step, Zero Frameworks) · **Architecture:** Local-First PWA (no third-party requests for analysis; optional consent-gated AI proxy) · **Tests:** `150 / 150` Passing (`node --test`) · **Hosting:** Vercel Static + read-only `/api/health` + optional consent-gated `/api/suggest`
 
 **BriefReady** turns messy, ambiguous client messages (chats, emails, intake notes) into **evidenced draft briefs**, **verbatim exclusion lists**, **prioritized clarification questions**, **merged Pass 2 updates**, **full-state serverless share links**, and **Scope Drift Radar** checks — **100% locally inside the user's browser** (0 remote database, zero third-party CDNs, zero AI guesswork). **Privacy model:** core analysis and storage are local-first; with the optional AI feature disabled, the app makes **no third-party AI requests**; when the optional AI is enabled *and* you grant consent, a limited allowlisted excerpt (title, requirement values, questions, deliverables — never the full message) is sent via `/api/suggest` to the external AI provider.
 
@@ -16,7 +16,7 @@
 |---|---|---|
 | **Production Web App** | [https://code-crafters-alpha-ruby.vercel.app/](https://code-crafters-alpha-ruby.vercel.app/) | Static SPA · Strict CSP · `0` third-party requests (analysis/storage; optional AI sends a limited excerpt only when enabled + consented) |
 | **Read-Only Health API (`GET` / `HEAD`)** | [https://code-crafters-alpha-ruby.vercel.app/api/health](https://code-crafters-alpha-ruby.vercel.app/api/health) | `200 OK` JSON · `no-store` · `POST` → `405` |
-| **PWA Manifest** | [https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest](https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v11`) |
+| **PWA Manifest** | [https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest](https://code-crafters-alpha-ruby.vercel.app/manifest.webmanifest) | Offline app-shell (`briefready-shell-v12`) |
 
 **Try it in 30 seconds:**
 1. Open **[code-crafters-alpha-ruby.vercel.app](https://code-crafters-alpha-ruby.vercel.app/)** → note the **`DEMO ONLY — no real accounts`** badge and tap any team role (`Smeet Jariwala` selected by default) → click **`Sign in & open dashboard →`**.
@@ -83,7 +83,7 @@ BriefReady enforces three strict rules:
 | **Scope Drift Radar** | Compares any new mid-project client message against a locked **Agreed Baseline** to spot added features, timeline compression, or budget/platform shifts. |
 | **Exports & Print PDF (`js/export.js`)** | Clean plain-text, Markdown (`## Explicit exclusions`), JSON local backup/restore, and dedicated A4 print layout (`css/print.css`). |
 | **Editorial Stationery UI + Ambient Video** | Self-hosted **Bodoni Moda**, **Gelasio**, and **Raleway** variable `.woff2` fonts (SIL OFL 1.1), Light parchment & Dark espresso themes, WCAG-friendly contrast, `prefers-reduced-motion` support, and a seamless sunlit olive-branch ambient video backdrop (`Everywhere` default, configurable to `Sign-in` or `Off` in Settings). |
-| **Offline-Ready PWA (`sw.js`)** | Versioned app-shell cache (`briefready-shell-v11`) precaching HTML, CSS, JS, and all 5 `.woff2` fonts; bypasses HTTP `206 Partial Content` `<video>` range requests safely. |
+| **Offline-Ready PWA (`sw.js`)** | Versioned app-shell cache (`briefready-shell-v12`) precaching HTML, CSS, JS, and all 5 `.woff2` fonts; bypasses HTTP `206 Partial Content` `<video>` range requests safely. |
 | **Local-first, no third-party calls (AI off)** | Strict `vercel.json` CSP (`font-src 'self'`, `media-src 'self'`, `connect-src 'self'`). With optional AI disabled, `0` third-party network calls; with it enabled + consented, only `/api/suggest` contacts the AI provider. |
 | **Demo-Only Role Sign-In** | Clearly badged **`DEMO ONLY — no real accounts`** with `"Demo account directory"` and `"Demo credentials stay on this device."` copy. |
 
@@ -107,7 +107,7 @@ flowchart LR
             STG["js/storage.js<br/>v1 Persistence Adapter"]
         end
 
-        SW["Service Worker<br/>sw.js (briefready-shell-v11)<br/>Range-Safe Video Bypass"]
+        SW["Service Worker<br/>sw.js (briefready-shell-v12)<br/>Range-Safe Video Bypass"]
         LS[("Browser localStorage<br/>briefready:v1:*<br/>(+ In-Memory Fallback)")]
         URLFRAG["URL Fragment<br/>#br1.{base64url}<br/>(Never Sent to Server)"]
     end
@@ -618,7 +618,7 @@ Configured directly in `vercel.json`:
 briefready-video/
 ├── index.html                           # Single-page shell with inline favicons & ambient <video>
 ├── manifest.webmanifest                 # PWA manifest metadata
-├── sw.js                                # Service worker (briefready-shell-v11, range-safe video bypass)
+├── sw.js                                # Service worker (briefready-shell-v12, range-safe video bypass)
 ├── vercel.json                          # Strict CSP, immutable font/asset headers, /api no-store
 ├── README.md                            # Project documentation, workflow & ER diagrams
 ├── api/

@@ -7,7 +7,7 @@
 'use strict';
 
 var CACHE_PREFIX = 'briefready-shell-';
-var CACHE_NAME = CACHE_PREFIX + 'v11';
+var CACHE_NAME = CACHE_PREFIX + 'v12';
 
 var APP_SHELL_ASSETS = [
   './',

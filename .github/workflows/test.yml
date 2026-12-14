@@ -12,7 +12,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run the 139-check verification suite (no dependencies)
+      - name: Run the 150-check verification suite (no dependencies)
         run: node --test tests/briefready.test.js
       - name: Static deploy checks
         run: |

@@ -207,6 +207,10 @@
       id: String((project && project.id) || '').slice(0, 40),
       title: String((project && project.title) || 'Project brief').slice(0, 90),
       stamp: isAgreed ? 'AGREED' : 'DRAFT',
+      expiresAt: (function () {
+        var ex = project.shareExpiresAt;
+        return (typeof ex === 'number' && ex > 0) ? ex : null;
+      })(),
       date: '6 Dec 2026',
       score: snapshot ? snapshot.score : 0,
       total: 9,
@@ -271,6 +275,7 @@
       id: cleanStr(obj.id, 48),
       title: cleanStr(obj.title, 100),
       stamp: obj.stamp === 'AGREED' ? 'AGREED' : 'DRAFT',
+      expiresAt: (typeof obj.expiresAt === 'number' && obj.expiresAt > 0) ? Math.floor(obj.expiresAt) : null,
       date: cleanStr(obj.date, 32) || '6 Dec 2026',
       score: Math.max(0, Math.min(9, parseInt(obj.score, 10) || 0)),
       total: 9,
@@ -487,6 +492,7 @@
     MAX_URL_LENGTH: MAX_URL_LENGTH,
     MAX_REQUEST_CHARS: MAX_REQUEST_CHARS,
     buildPayload: buildPayload,
+    validatePayload: validatePayload,
     hydratePayload: hydratePayload,
     encode: encode,
     decode: decode,

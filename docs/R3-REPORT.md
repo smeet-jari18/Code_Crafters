@@ -20,8 +20,8 @@ Beyond I-1/I-2/I-3, the product ships three further features (value-adding extra
 
 ## Testing & reliability
 
-*Automated tests (139 unit/endpoint checks) and manual browser verification are reported separately below; neither is conflated with the other.*
-- **139/139 automated checks** (`node --test tests/briefready.test.js`) across 15 groups: input, UTF-16 span provenance, 9 dimensions, negation/exclusions, determinism, merge+snapshots, storage, share codec, radar/security/PWA/perf, encrypted links, AI fallback + consent, timeline, and the /api/suggest endpoint.
+*Automated tests (150 unit/endpoint checks) and manual browser verification are reported separately below; neither is conflated with the other.*
+- **150/150 automated checks** (`node --test tests/briefready.test.js`) across 16 groups: input, UTF-16 span provenance, 9 dimensions, negation/exclusions, determinism, merge+snapshots, storage, share codec, radar/security/PWA/perf, encrypted links, AI fallback + consent, timeline, the /api/suggest endpoint, and privacy hardening (share-link expiry, seal/unseal, encrypted backups, at-rest vault).
 - Perf budget enforced in tests: median < 15 ms, p95 < 40 ms (100 runs), 50k-char input < 150 ms.
 - Manual browser matrix + Lighthouse: see docs/USER-TESTING.md (record real numbers there before submission).
 
@@ -33,8 +33,8 @@ Beyond I-1/I-2/I-3, the product ships three further features (value-adding extra
 
 ## Known limitations
 - Rule engine covers English patterns; unrecognized phrasing → Unclear/Needs review (never guessed).
-- AI mode needs a server key; without it the deterministic fallback runs (fully functional, banner-labelled).
-- Encrypted links are longer; very large briefs fall back to "Copy as Markdown". Share links are unrevocable (no server).
+- Local data is encrypted at rest only when the user turns on the vault (Settings → Local data encryption); with it off, projects sit in plain localStorage. Encrypted passphrase-protected backups are available either way.
+- Encrypted links are longer; very large briefs fall back to "Copy as Markdown". Links can be retired by expiry (24h / 7d / 30d — expired links show a notice and never reveal the brief), but a leaked unexpired link is still readable until it expires (no server-side kill switch).
 - Offline works after the first successful visit (service-worker cache).
 
 ## Roadmap after the event

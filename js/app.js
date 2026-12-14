@@ -114,6 +114,7 @@
     sharePassphrase: null,
     sharedHash: null,
     exportShareEncrypt: false,
+    exportShareExpiry: 0,
     exportSharePassphrase: '',
     aiSuggestion: null,
     questionRewrites: [],
@@ -795,7 +796,7 @@
           '<footer class="t-body-sm text-muted">Curated client clarity, preserved verbatim.</footer>' +
         '</section>' +
 
-        '<section id="main-content" class="signin-right paper-grain" tabindex="-1" aria-label="Sign in form">' +
+        '<main id="main-content" class="signin-right paper-grain" tabindex="-1" aria-label="Sign in form">' +
           '<div class="signin-panel">' +
             '<div style="margin-bottom:24px;">' +
               '<div class="signin-heading-row">' +
@@ -854,7 +855,7 @@
               '<span>Demo credentials stay on this device.</span>' +
             '</div>' +
           '</div>' +
-        '</section>' +
+        '</main>' +
       '</div>';
   }
 
@@ -2635,6 +2636,42 @@
 
   /* ---------- Screen 16: Public Shared View (Read-Only Snapshot) ---------- */
 
+  function openBackupUnlock() {
+    var host = document.getElementById('modal-host');
+    if (!host) return;
+    captureFocusOrigin();
+    state.activeModal = { type: 'backup' };
+    host.innerHTML = '<div class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="backup-title">' +
+      '<h2 id="backup-title" class="t-headline-sm">Restore encrypted backup</h2>' +
+      '<p class="t-body-md text-muted">Enter the passphrase for this backup file. Restoring replaces the projects on this device.</p>' +
+      '<div class="row-gap-sm" style="margin-top:12px;">' +
+        '<input type="password" id="backup-pass-input" class="field-input" placeholder="backup passphrase" autocomplete="off" style="flex:1;min-width:200px;" />' +
+        '<button type="button" class="btn btn--primary" data-action="restore-backup">Restore</button>' +
+      '</div>' +
+      '<p class="t-body-sm text-muted" id="backup-error" style="margin-top:8px;"></p>' +
+    '</div>';
+    host.hidden = false;
+    focusInsideDialog(host, host.querySelector('#backup-pass-input'));
+  }
+
+  function openVaultUnlock() {
+    var host = document.getElementById('modal-host');
+    if (!host) return;
+    captureFocusOrigin();
+    state.activeModal = { type: 'vault' };
+    host.innerHTML = '<div class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-labelledby="vault-title">' +
+      '<h2 id="vault-title" class="t-headline-sm">Your data is encrypted</h2>' +
+      '<p class="t-body-md text-muted">Enter your passphrase to unlock BriefReady. It is never stored.</p>' +
+      '<div class="row-gap-sm" style="margin-top:12px;">' +
+        '<input type="password" id="vault-pass-input" class="field-input" placeholder="passphrase" autocomplete="off" style="flex:1;min-width:200px;" />' +
+        '<button type="button" class="btn btn--primary" data-action="unlock-vault">Unlock</button>' +
+      '</div>' +
+      '<p class="t-body-sm text-muted" id="vault-error" style="margin-top:8px;"></p>' +
+    '</div>';
+    host.hidden = false;
+    focusInsideDialog(host, host.querySelector('#vault-pass-input'));
+  }
+
   function renderUnlockView(message) {
     return '' +
       '<header class="shared-topbar"><div class="shared-topbar-inner">' +
@@ -2657,6 +2694,21 @@
   }
 
   function renderSharedView(payload, shareUrl, errorMsg, isEncrypted) {
+    // Expired-link gate: an expired share link never reveals the brief.
+    if (payload && typeof payload.expiresAt === 'number' && payload.expiresAt > 0 && Date.now() > payload.expiresAt) {
+      return '' +
+        '<header class="shared-topbar"><div class="shared-topbar-inner"><div class="shared-topbar-left">' +
+          '<a href="#/new" class="wordmark" style="padding-left:0;">BriefReady</a>' +
+          '<span class="chip chip--unclear">' + icon('schedule', 'icon--xs') + '<span>Link expired</span></span>' +
+        '</div></div></header>' +
+        '<main id="main-content" class="shared-main" tabindex="-1">' +
+          '<section class="card" style="max-width:520px;margin:60px auto;padding:32px;text-align:center;">' +
+            '<h1 class="t-headline-lg" style="margin-bottom:10px;">This link has expired</h1>' +
+            '<p class="t-body-md text-muted">The sender set an expiry date and this share link is no longer viewable. Ask them for a fresh link.</p>' +
+            '<a class="btn btn--primary" style="margin-top:16px;" href="#/new">Go to BriefReady</a>' +
+          '</section>' +
+        '</main>';
+    }
     if (errorMsg || !payload) {
       return '' +
         '<header class="shared-topbar">' +
@@ -2961,6 +3013,27 @@
                 '<button type="button" class="btn btn--secondary btn--sm" data-action="ai-consent-revoke"' + (NS.AI.getConsent() !== 'granted' ? ' disabled' : '') + '>Revoke (offline-only)</button>' +
               '</div>' +
             '</div>' +
+            '<div class="settings-row" style="display:block;">' +
+              '<div class="t-label-lg">Local data encryption</div>' +
+              '<p class="t-body-sm text-muted" style="margin-top:2px;">Status: <strong>' +
+                (Storage.isEncrypted() ? 'Encrypted at rest (AES-256-GCM)' : 'Not encrypted (plain localStorage)') +
+              '</strong>. When on, projects are stored only as a sealed blob — no plaintext on disk. Your passphrase is never stored.</p>' +
+              '<div class="row-gap-sm" style="margin-top:8px;">' +
+                '<input type="password" id="enc-pass-input" class="field-input" placeholder="passphrase (min 6 chars)" style="min-width:220px;" autocomplete="new-password" />' +
+                (Storage.isEncrypted()
+                  ? '<button type="button" class="btn btn--secondary btn--sm" data-action="disable-encryption">Turn off encryption</button>'
+                  : '<button type="button" class="btn btn--primary btn--sm" data-action="enable-encryption">Encrypt my data</button>') +
+              '</div>' +
+            '</div>' +
+            '<div class="settings-row" style="display:block;">' +
+              '<div class="t-label-lg">Encrypted backup</div>' +
+              '<p class="t-body-sm text-muted" style="margin-top:2px;">Download all projects as a passphrase-protected file — a real backup that survives clearing browser data.</p>' +
+              '<div class="row-gap-sm" style="margin-top:8px;">' +
+                '<button type="button" class="btn btn--secondary btn--sm" data-action="export-encrypted-backup">' + icon('download', 'icon--sm') + '<span>Download backup</span></button>' +
+                '<button type="button" class="btn btn--secondary btn--sm" data-action="import-encrypted-backup">' + icon('upload_file', 'icon--sm') + '<span>Restore backup</span></button>' +
+                '<input type="file" id="enc-backup-file" accept=".json,application/json" class="sr-only" tabindex="-1" aria-label="Encrypted backup file" />' +
+              '</div>' +
+            '</div>' +
             '<div class="settings-row">' +
               '<div>' +
                 '<div class="t-label-lg">Export local backup</div>' +
@@ -3006,7 +3079,7 @@
               '<button type="button" class="t-label-lg text-primary" style="display:inline-flex;align-items:center;gap:6px;" data-action="open-how-it-decides">' +
                 '<span>How BriefReady decides</span>' + icon('arrow_outward', 'icon--sm') +
               '</button>' +
-              '<span class="t-body-sm text-muted">Version 1.3.0 · Engine ' + esc(Analyzer.ENGINE_VERSION) + '</span>' +
+              '<span class="t-body-sm text-muted">Version 1.3.1 · Engine ' + esc(Analyzer.ENGINE_VERSION) + '</span>' +
             '</div>' +
             '<div class="settings-row">' +
               '<a href="#/welcome" class="t-label-lg" style="display:inline-flex;align-items:center;gap:6px;">Replay 3-step welcome tour →</a>' +
@@ -3262,6 +3335,16 @@
                     '<input type="text" id="share-passphrase-input" class="field-input" placeholder="passphrase (min 6 chars)" value="' + escapeAttr(state.exportSharePassphrase || '') + '" style="flex:1;min-width:180px;" autocomplete="off" />' +
                     '<button type="button" class="btn btn--secondary btn--xs" data-action="generate-passphrase">Generate</button>' +
                   '</div>' +
+                '</div>' +
+                '<div class="export-share-nest" style="margin-top:10px;">' +
+                  '<label class="t-label-lg" for="share-expiry-sel" style="display:block;margin-bottom:6px;">Link expiry (lets you retire a link) </label>' +
+                  '<select id="share-expiry-sel" class="field-input" style="width:auto;min-width:180px;">' +
+                    '<option value="0"' + (state.exportShareExpiry === 0 ? ' selected' : '') + '>Never expires</option>' +
+                    '<option value="1"' + (state.exportShareExpiry === 1 ? ' selected' : '') + '>Expires in 24 hours</option>' +
+                    '<option value="7"' + (state.exportShareExpiry === 7 ? ' selected' : '') + '>Expires in 7 days</option>' +
+                    '<option value="30"' + (state.exportShareExpiry === 30 ? ' selected' : '') + '>Expires in 30 days</option>' +
+                  '</select>' +
+                  '<p class="t-body-sm text-muted" style="margin-top:6px;">An expired link shows “This link has expired” instead of the brief. On encrypted links the expiry is tamper-proof.</p>' +
                 '</div>' +
                 '<div id="share-link-area">' +
                   (state.exportShareUrl
@@ -4628,6 +4711,76 @@
         break;
       }
 
+      case 'enable-encryption': {
+        var epIn = document.getElementById('enc-pass-input');
+        var ep = epIn ? epIn.value : '';
+        if (!ep || ep.length < 6) { showToast('Passphrase must be at least 6 characters'); break; }
+        Storage.enableEncryption(ep).then(function (r) {
+          showToast(r && r.ok ? 'Local data is now encrypted at rest' : 'Could not enable encryption');
+          render();
+        });
+        break;
+      }
+      case 'disable-encryption':
+        Storage.disableEncryption();
+        showToast('Encryption off — data stored in plain localStorage');
+        render();
+        break;
+      case 'export-encrypted-backup': {
+        var bp = document.getElementById('enc-pass-input');
+        var bpass = bp ? bp.value : '';
+        if (!bpass || bpass.length < 6) { showToast('Enter a passphrase (min 6 chars) for the backup'); break; }
+        Export.buildEncryptedBackup({ projects: state.projects }, bpass).then(function (r) {
+          if (!r.ok) { showToast(r.error || 'Could not build backup'); return; }
+          var blob = new Blob([r.blob], { type: 'application/json' });
+          var a = el('a'); a.href = URL.createObjectURL(blob); a.download = 'briefready-backup-' + Date.now() + '.json';
+          document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+          showToast('Encrypted backup downloaded');
+        });
+        break;
+      }
+      case 'import-encrypted-backup': {
+        var ifl = document.getElementById('enc-backup-file');
+        if (ifl) { ifl.value = ''; ifl.click(); }
+        break;
+      }
+      case 'restore-backup': {
+        var rp = document.getElementById('backup-pass-input');
+        var rpass = rp ? rp.value : '';
+        if (!rpass || !state.pendingBackupBlob) break;
+        Export.parseEncryptedBackup(String(state.pendingBackupBlob), rpass).then(function (r) {
+          if (!r.ok) {
+            var errEl = document.getElementById('backup-error');
+            if (errEl) errEl.textContent = r.error || 'Could not read backup.';
+            return;
+          }
+          var incoming = (r.data && Array.isArray(r.data.projects)) ? r.data.projects : [];
+          state.projects = incoming;
+          state.pendingBackupBlob = null;
+          Storage.saveProjects(state.projects);
+          closeModal();
+          showToast('Backup restored — ' + incoming.length + ' project(s)');
+          render();
+        });
+        break;
+      }
+      case 'unlock-vault': {
+        var vp = document.getElementById('vault-pass-input');
+        var vpass = vp ? vp.value : '';
+        if (!vpass) break;
+        Storage.openVault(vpass).then(function (list) {
+          if (!list) {
+            var errEl = document.getElementById('vault-error');
+            if (errEl) errEl.textContent = 'Wrong passphrase — try again.';
+            return;
+          }
+          state.projects = Storage.loadProjects();
+          closeModal();
+          showToast('Unlocked');
+          render();
+        });
+        break;
+      }
       case 'sign-out':
         state.userMenuOpen = false;
         Storage.clearSession();
@@ -5219,6 +5372,10 @@
         var ep6 = getProject(target.getAttribute('data-project-id'));
         if (!ep6 || !state.exportShareChecked) break;
         var es6 = getSnapshot(ep6);
+        var expirySel = document.getElementById('share-expiry-sel');
+        var exVal = expirySel ? parseInt(expirySel.value, 10) : 0;
+        state.exportShareExpiry = isNaN(exVal) ? 0 : exVal;
+        ep6.shareExpiresAt = exVal > 0 ? (Date.now() + exVal * 24 * 60 * 60 * 1000) : null;
         var pay = Share.buildPayload(ep6, es6, getChecklistItems(ep6, es6));
         var encChk = document.getElementById('share-encrypt-chk');
         var passInput = document.getElementById('share-passphrase-input');
@@ -5397,6 +5554,21 @@
         break;
       }
     }
+  });
+
+  /* Encrypted backup restore (dynamic file input in Settings) */
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (!el || el.id !== 'enc-backup-file') return;
+    var file = el.files && el.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      state.pendingBackupBlob = String(reader.result || '');
+      openBackupUnlock();
+    };
+    reader.onerror = function () { showToast('Could not read that file.'); };
+    reader.readAsText(file);
   });
 
   /* Checkbox Change Delegation (Questions include + Deliverables checklist) */
@@ -5654,5 +5826,6 @@
 
   /* Boot */
   applySettings();
+  if (Storage.isEncrypted()) openVaultUnlock();
   render();
 })(window);

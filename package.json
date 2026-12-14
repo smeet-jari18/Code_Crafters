@@ -1,6 +1,6 @@
 {
   "name": "briefready",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "description": "Turn messy client requests into evidenced, editable draft briefs. Local-first, deterministic, zero runtime dependencies.",
   "scripts": {
